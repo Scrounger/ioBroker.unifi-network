@@ -1,8 +1,21 @@
 {
   "common": {
     "name": "unifi-network",
-    "version": "1.6.3",
+    "version": "1.6.4",
     "news": {
+      "1.6.4": {
+        "en": "dependencies updated",
+        "de": "Abhängigkeiten aktualisiert",
+        "ru": "зависимости обновлены",
+        "pt": "dependências atualizadas",
+        "nl": "afhankelijkheden bijgewerkt",
+        "fr": "dépendances mises à jour",
+        "it": "dipendenze aggiornate",
+        "es": "dependencias actualizadas",
+        "pl": "aktualizacja zależności",
+        "uk": "залежності оновлені",
+        "zh-cn": "依赖关系已更新"
+      },
       "1.6.3": {
         "en": "token renewal bug fixes",
         "de": "Bugfixes zur Tokenverlängerung",
@@ -80,19 +93,6 @@
         "pl": "fixed for speed test event spamming since v.10.2.105\nwiadomości eventowe poprawione # 68 # 54\nzaktualizowane zależności\nobsługa Unifi OS na niestandardowym porcie dodanym (np. UniFi OS Server) # 65\nbłąd fix: vpn jest błędnie pokazany jako lan\ndodano informacje systemowe # 63\nport states up, rx / tx error and rx / tx dropped added\nwiadomości eventowe poprawione # 64\nczytaj wersję kontrolera dodanego # 59\nopcja ustawienia poziomu debugowania dla dodanych zdarzeń połączenia klienta # 61\nwersja właściwości dla dodanych urządzeń\nobiekt satysfakcji utworzyć warunek usunięty, aby zapobiec tworzeniu i usuwaniu obiektu\nwiadomości eventowe dla kompatybilności maszyn marzeń < v10.x dodany # 72\ndodano tłumaczenie weblatu\ndowngrade @ iobroker / adapter- core do v3.3.1, aby zapobiec konfliktom ze sterownikiem js- controller < v7.1.0 w rzadkich przypadkach # 56",
         "uk": "виправлення помилок для швидкісного випробування події спамерування з v.10.2.105\nповідомлення про захід покращено #68 #54\nоновлені залежності\nпідтримка Unifi OS на користувальницьких портах (наприклад, UniFi OS Server) #65\nвиправлення помилок: vpn неправильно відображається як lan\nдодано системні дані #63\nпорт стани вгору, rx/tx помилки і rx/tx\nповідомлення про події покращено #64\nдодано версію контролера no59\nможливість встановити рівень відключення для подій з'єднання клієнтів додано #61\nваріант нерухомості для пристроїв додано\nзбереження об'єкта створення умов для запобігання створення та видалення об'єкта\nповідомлення про події для сумісності мрій < v10.x додано #72\nдодано переклад\n@iobroker/adapter-core to v3.3.1 для запобігання конфліктів з js-controller < v7.1.0 в рідкісних випадках #56",
         "zh-cn": "v.10.2.105 以来的快速测试事件垃圾邮件错误修复\n事件消息改进#68#54\n更新依赖关系\n支持自定义端口上的 Unifi OS 添加( 如 UniFi OS 服务器) # 65\n错误修正: vpn 错误显示为 lan\n添加的系统信息 # 63\n上端口状态, rx/tx 错误和 rx/tx 已丢弃\n事件消息改进# 64\n读取控制器版本后添加了# 59\n选项设置客户端连接事件的调试级别\n为设备添加属性版本\n满足对象创建条件已删除, 以防止创建和删除对象\n梦幻机器兼容性事件信息 < v10.x 添加# 72\n添加了网络标签翻译\n降级@iobrocco/adapter-core 到 v3.3.1 防止与 js- control 冲突 < v7.1.0 在罕见的情况下 # 56"
-      },
-      "1.3.1": {
-        "en": "null bug fix #48\ndependencies updated\nevent messages improved #46\nbug fixes",
-        "de": "null fehler beheben #48\naktualisierte abhängigkeiten\nevent-nachrichten verbessert #46\nfehlerbehebungen",
-        "ru": "нулевое исправление ошибок #48\nобновленные зависимости\nсообщения об улучшении #46\nисправление ошибок",
-        "pt": "correção de erro nula # 48\ndependências atualizadas\nmensagens de eventos melhoradas # 46\ncorreções de erros",
-        "nl": "null bug fix #48\nafhankelijkheden bijgewerkt\nevent berichten verbeterd #46\nfoutherstel",
-        "fr": "correction du bug null #48\ndépendances mises à jour\nmessages d'événements améliorés #46\ncorrections des bogues",
-        "it": "null bug fix #48\ndipendenze aggiornate\nmessaggi evento migliorato #46\ncorrezioni di bug",
-        "es": "null bug fix #48\ndependencias actualizadas\nmensajes del evento mejorado #46\nbug fixes",
-        "pl": "null bug fix # 48\nzaktualizowane zależności\nwiadomości eventowe poprawione # 46\npoprawki błędów",
-        "uk": "нулі виправлення помилок #48\nоновлені залежності\nповідомлення про захід покращено #46\nвиправлення помилок",
-        "zh-cn": "无错误修正# 48\n更新依赖关系\n事件消息得到改进# 46\n错误修正"
       }
     },
     "titleLang": {

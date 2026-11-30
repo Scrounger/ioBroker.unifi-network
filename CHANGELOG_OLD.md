@@ -1,4 +1,14 @@
 # Older changes
+## 1.5.0 (2026-06-23)
+
+- (Scrounger) vpn event handler for network >= 10.3.x added #89
+- (Scrounger) event messages improved #109, #91
+- (Scrounger) typescript 6.x bug fixes
+- (Scrounger) dependencies updated
+- (ioBrokerTranslator) spanish language added #98
+- (Scrounger) bug fix for expired token since v10.4.57 #108
+- (copilot) Adapter requires node.js >= 22 now
+
 ## 1.4.0 (2026-04-08)
 
 - (Scrounger) bug fix for speed test event spamming since v.10.2.105

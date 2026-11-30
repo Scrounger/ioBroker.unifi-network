@@ -113,6 +113,9 @@ Fixtures are stored in `test/fixtures/local/` and are git-ignored, as they conta
 	Placeholder for the next version (at the beginning of the line):
 	### **WORK IN PROGRESS**
 -->
+### 1.6.4 (2026-11-30)
+- (Scrounger) dependencies updated
+
 ### 1.6.3 (2026-11-27)
 - (Scrounger) token renewal bug fixes
 
@@ -138,16 +141,6 @@ Fixtures are stored in `test/fixtures/local/` and are git-ignored, as they conta
 - (Scrounger) channel / device name undefined bug fix #116
 - (Scrounger) vpn client handling optimized
 - (Scrounger) event messages improved #122 #115
-
-### 1.5.0 (2026-06-23)
-
-- (Scrounger) vpn event handler for network >= 10.3.x added #89
-- (Scrounger) event messages improved #109, #91
-- (Scrounger) typescript 6.x bug fixes
-- (Scrounger) dependencies updated
-- (ioBrokerTranslator) spanish language added #98
-- (Scrounger) bug fix for expired token since v10.4.57 #108
-- (copilot) Adapter requires node.js >= 22 now
 
 [Older changelogs can be found there](CHANGELOG_OLD.md)
 
