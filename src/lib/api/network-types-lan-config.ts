@@ -33,6 +33,7 @@ export interface NetworkLanConfig {
     dhcpdv6_stop?: string
     dhcpguard_enabled?: boolean
     domain_name?: string
+    dpi_enabled?: boolean
     enabled?: boolean
     gateway_type?: string
     igmp_snooping?: boolean
@@ -58,7 +59,7 @@ export interface NetworkLanConfig {
     setting_preference?: string
     site_id?: string
     upnp_lan_enabled?: boolean
-    vlan?: string
+    vlan?: string | number
     vlan_enabled?: boolean
     vpn_type?: string
 }

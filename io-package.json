@@ -3,6 +3,19 @@
     "name": "unifi-network",
     "version": "1.6.4",
     "news": {
+      "1.7.0": {
+        "en": "From Network >= 11.x: LAN and WLAN IDs changed to UUID. Old datapoints must be deleted manually.",
+        "de": "Ab Network >= 11.x: LAN- und WLAN-IDs wurden auf UUID umgestellt. Die alten Datenpunkte müssen manuell gelöscht werden.",
+        "ru": "Начиная с Network >= 11.x: идентификаторы LAN и WLAN переведены на UUID. Старые объекты данных необходимо удалить вручную.",
+        "pt": "A partir do Network >= 11.x: os IDs de LAN e WLAN foram alterados para UUID. Os datapoints antigos devem ser excluídos manualmente.",
+        "nl": "Vanaf Network >= 11.x: LAN- en WLAN-ID's zijn overgezet naar UUID. De oude datapunten moeten handmatig worden verwijderd.",
+        "fr": "À partir de Network >= 11.x : les ID LAN et WLAN sont passés à UUID. Les anciens points de données doivent être supprimés manuellement.",
+        "it": "Da Network >= 11.x: gli ID di LAN e WLAN sono stati convertiti in UUID. I vecchi datapoint devono essere eliminati manualmente.",
+        "es": "A partir de Network >= 11.x: los ID de LAN y WLAN se han cambiado a UUID. Los puntos de datos antiguos deben eliminarse manualmente.",
+        "pl": "Od Network >= 11.x: identyfikatory LAN i WLAN zostały przełączone na UUID. Stare punkty danych należy usunąć ręcznie.",
+        "uk": "Починаючи з Network >= 11.x: ідентифікатори LAN і WLAN переведено на UUID. Старі точки даних необхідно видалити вручну.",
+        "zh-cn": "Network >= 11.x 起：LAN 和 WLAN 的 ID 已改为 UUID。旧的数据点需要手动删除。"
+      },
       "1.6.4": {
         "en": "dependencies updated",
         "de": "Abhängigkeiten aktualisiert",

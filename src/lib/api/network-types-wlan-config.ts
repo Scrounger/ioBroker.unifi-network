@@ -85,7 +85,7 @@ export interface NetworkWlanConfig {
 }
 
 interface NetworkWlanConfigDetails {
-    creation_timestamp: number
+    creation_timestamp?: number
 }
 
 interface NetworkWlanConfigStatistics {

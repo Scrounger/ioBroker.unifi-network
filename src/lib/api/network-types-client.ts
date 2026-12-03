@@ -1,3 +1,5 @@
+import type { NetworkDeviceSupervisor } from './network-types-device.js';
+
 export interface NetworkClient {
     _id?: string
     _is_guest_by_uap?: boolean
@@ -23,7 +25,7 @@ export interface NetworkClient {
     dev_cat?: number
     dev_family?: number
     dev_id?: number
-    dev_id_override?: number
+    dev_id_override?: number | string
     dev_vendor?: number
     device_name?: string
     dhcpend_time?: number
@@ -135,6 +137,12 @@ export interface NetworkClient {
     "wired-tx_packets"?: number
     wired_rate_mbps?: number
     wlanconf_id?: string
+    product_shortname?: string
+    shared_usage_bytes?: number
+    support_wol?: boolean
+    traffic_shares?: number
+    wan_usage_bytes?: number
+    device_supervisor?: NetworkDeviceSupervisor
 }
 
 export interface NetworkClientSatisfactionAvg {

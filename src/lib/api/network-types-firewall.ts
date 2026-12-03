@@ -8,4 +8,5 @@ export interface FirewallGroup {
     site_id: string
     _id: string
     group_type: string
+    short_id?: number
 }

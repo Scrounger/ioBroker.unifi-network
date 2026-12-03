@@ -27,7 +27,7 @@ export interface NetworkSysInfo {
     sso_app_id: string
     uptime: number
     anonymous_controller_id: string
-    has_webrtc_support: boolean
+    has_webrtc_support?: boolean
     debug_setting_preference: string
     debug_mgmt: string
     debug_system: string

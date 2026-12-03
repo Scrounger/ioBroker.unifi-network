@@ -8,4 +8,5 @@ export interface NetworkSite {
     desc: string
     role: string
     device_count: number
+    legacy_id?: string
 }

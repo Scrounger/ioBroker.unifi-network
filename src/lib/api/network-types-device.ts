@@ -128,10 +128,12 @@ export interface NetworkDevice {
     num_sta: number
     outdoor_mode_override: string
     overheating?: boolean
+    parent_device?: NetworkDeviceParentDevice
     port_overrides?: NetworkDevicePortOverride[]
     port_table?: NetworkDevicePortTable[]
     power_source_ctrl_enabled?: boolean
     prev_non_busy_state: number
+    previous_firmware_url?: string
     provisioned_at: number
     radio_table?: NetworkDeviceRadioTable[]
     radio_table_stats?: NetworkDeviceRadioTableStat[]
@@ -168,6 +170,7 @@ export interface NetworkDevice {
     stp_priority?: string
     stp_version?: string
     support_wifi6e?: boolean
+    support_wol?: boolean
     supports_fingerprint_ml?: boolean
     switch_caps: NetworkDeviceSwitchCaps
     sys_error_caps: number
@@ -215,6 +218,23 @@ export interface NetworkDevice {
     x_vwirekey?: string
 
     iobTimestamp: number;
+}
+
+export interface NetworkDeviceSupervisor {
+    consecutive_failures: number
+    control_mode: string
+    last_action_timestamp: number
+    last_check_timestamp: number
+    next_allowed_action_timestamp: number
+    power_sources: any[]
+}
+
+interface NetworkDeviceParentDevice {
+    mac: string
+    name: string
+    port: number
+    uri: string
+    wired: boolean
 }
 
 interface NetworkDeviceActiveGeoInfo {
@@ -440,6 +460,7 @@ export interface NetworkDevicePortTable {
     sfp_serial?: string
     sfp_txfault?: boolean
     sfp_vendor?: string
+    trusted_port_status?: string
 }
 
 interface NetworkDeviceRps {

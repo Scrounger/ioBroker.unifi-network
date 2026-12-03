@@ -387,15 +387,28 @@ export class myIob {
                 common.name = storedName;
             }
 
-            if (!isCommonEqual(obj.common as TCommon, common)) {
-                await this.adapter.extendObject(id, { common: common });
+            // native has no known structure or depth, so it is compared deeply as a whole
+            const storedNative: Record<string, any> = (obj as { native?: Record<string, any> }).native ?? {};
+            const isNativeChanged = !_.isEqual(storedNative, native);
+            const isCommonChanged = !isCommonEqual(obj.common as TCommon, common);
+
+            if (isCommonChanged || isNativeChanged) {
+                if (isNativeChanged) {
+                    // extendObject merges native deeply, removed keys would stay -> replace the whole object
+                    await this.adapter.setObject(id, { ..._.omit(obj, '_id'), common: common, native: native } as ioBroker.SettableObject);
+                } else {
+                    await this.adapter.extendObject(id, { common: common });
+                }
 
                 const diff = this.deepDiffBetweenObjects(common, obj.common, this.adapter);
                 if (diff && diff.icon) {
                     diff.icon = _.truncate(diff.icon);
                 } // reduce base64 image string for logging
 
-                this.log.debug(`${logPrefix} ${type} updated '${id}' ${logChanges ? `(updated properties: ${JSON.stringify(diff)})` : ''}`);
+                // only the properties of the new native that differ from the stored ones
+                const nativeDiff = isNativeChanged ? this.deepDiffBetweenObjects(native, storedNative, this.adapter) : undefined;
+                const nativeInfo = nativeDiff ? ` native changed (${JSON.stringify(nativeDiff)})` : '';
+                this.log.debug(`${logPrefix} ${type} updated '${id}'${nativeInfo} ${logChanges && isCommonChanged ? `(updated properties: ${JSON.stringify(diff)})` : ''}`);
             }
         }
     }
