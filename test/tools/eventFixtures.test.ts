@@ -1,17 +1,18 @@
 import { expect } from 'chai';
-import { readdirSync, readFileSync } from 'node:fs';
-import path from 'node:path';
 import { findLeaks } from '../../tools/anonymizeFixtures.js';
-import { ENTITY_LIMIT, entityId, HANDLED_EVENT_KEYS, isRecord, type WsItem } from '../../tools/eventScenarios.js';
-import { fixtureDir, latestFixtureVersion, requireFixtures } from '../../tools/fixtureVersions.js';
+import { categoryOf, loadEventFixtures } from '../../tools/eventCapture.js';
+import { ENTITY_LIMIT, entityId, isRecord, type WsItem } from '../../tools/eventScenarios.js';
+import { fixtureDir, requireFixtures, resolveFixtureVersion } from '../../tools/fixtureVersions.js';
 import { getLiveConfig } from './liveHelper.test.js';
 
 /**
- * Offline checks for the event fixtures written by `npm run record:events`.
- * The tests run against the newest controller version and fail if its events directory is missing or empty.
+ * Offline checks for the event fixtures written by `npm run record:events` and `npm run record:all`.
+ * The fixtures are read from the `known` and `unknown` sub directories of the newest controller version.
+ * The tests fail if the events directory is missing or holds no fixtures.
  */
+
 /** Newest controller version with event fixtures. The tests always run against it. */
-const FIXTURE_VERSION = latestFixtureVersion() ?? 'no-version';
+const FIXTURE_VERSION = resolveFixtureVersion('events', (dir: string): boolean => loadEventFixtures(dir).length > 0).version;
 const FIXTURE_DIR = fixtureDir(FIXTURE_VERSION, 'events');
 
 interface EventSample {
@@ -20,6 +21,7 @@ interface EventSample {
 }
 
 interface EventFixture {
+    category: 'handled' | 'ignored' | 'unknown';
     message: string;
     key?: string;
     recordedAt: string;
@@ -36,15 +38,6 @@ interface LoadedFixture {
     fixture: EventFixture;
 }
 
-function loadFixtures(): LoadedFixture[] {
-    return readdirSync(FIXTURE_DIR)
-        .filter((file: string): boolean => file.endsWith('.json'))
-        .map((file: string): LoadedFixture => {
-            const content = readFileSync(path.join(FIXTURE_DIR, file), 'utf8');
-            return { file, content, fixture: JSON.parse(content) as EventFixture };
-        });
-}
-
 /**
  * Returns the object items of a sample's data.
  *
@@ -59,7 +52,14 @@ describe(`Recorded event fixtures ${FIXTURE_VERSION} (offline)`, function () {
 
     before(() => {
         requireFixtures(FIXTURE_DIR);
-        fixtures = loadFixtures();
+        fixtures = loadEventFixtures(FIXTURE_DIR).map((loaded) => ({
+            file: loaded.file,
+            content: loaded.content,
+            fixture: loaded.document as unknown as EventFixture,
+        }));
+        if (fixtures.length === 0) {
+            throw new Error(`No event fixtures in ${FIXTURE_DIR}/known or ${FIXTURE_DIR}/unknown. Record them with npm run record:events or npm run record:all.`);
+        }
     });
 
     it('every file has message, recordedAt, seenMessages and samples', function () {
@@ -71,11 +71,19 @@ describe(`Recorded event fixtures ${FIXTURE_VERSION} (offline)`, function () {
         }
     });
 
-    it('event fixtures contain only handled keys and their items', function () {
-        for (const { file, fixture } of fixtures.filter(({ fixture: f }: LoadedFixture): boolean => f.message === 'events')) {
-            expect(fixture.key, file).to.be.a('string');
-            expect(HANDLED_EVENT_KEYS, file).to.include(fixture.key);
+    it('the folder matches the category of every fixture', function () {
+        for (const { file, fixture } of fixtures) {
+            expect(file.startsWith(`${fixture.category}/`), file).to.equal(true);
 
+            if (fixture.message === 'events') {
+                expect(fixture.key, file).to.be.a('string');
+            }
+            expect(categoryOf(fixture.message, fixture.key), file).to.equal(fixture.category);
+        }
+    });
+
+    it('event items carry the key of their fixture', function () {
+        for (const { file, fixture } of fixtures.filter(({ fixture: f }: LoadedFixture): boolean => f.message === 'events')) {
             for (const sample of fixture.samples) {
                 for (const item of itemsOf(sample)) {
                     expect(item.key, file).to.equal(fixture.key);

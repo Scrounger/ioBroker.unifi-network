@@ -2,10 +2,10 @@ import { expect } from 'chai';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { ApiEndpoints, NetworkApi } from '../../../../src/lib/api/network-api.js';
-import { fixtureDir, latestFixtureVersion, requireFixtures } from '../../../../tools/fixtureVersions.js';
+import { fixtureDir, hasJsonFixtures, requireFixtures, resolveFixtureVersion } from '../../../../tools/fixtureVersions.js';
 import { createAdapterStub } from '../../../../tools/offlineAdapterStub.js';
 
-const API_DIR = fixtureDir(latestFixtureVersion() ?? 'none', 'api');
+const API_DIR = fixtureDir(resolveFixtureVersion('api', hasJsonFixtures).version, 'api');
 
 /**
  * Returns the `response` of a recorded API fixture.

@@ -71,5 +71,8 @@
     "build/**",
     "node_modules",
     "widgets/**"
-  ]
+  ],
+  "ts-node": {
+    "files": true
+  }
 }

@@ -55,7 +55,7 @@ describe('UniFi Network Controller - Session-Erneuerung (live)', function () {
         }
 
         session = shared.session;
-        expect(shared.loggedIn, describeMessages(session.messages)).to.equal(true);
+        expect(shared.loggedIn, describeMessages(shared.session.messages)).to.equal(true);
     });
 
     it('login() liefert den Ablauf der Session aus dem TOKEN-Cookie', function () {

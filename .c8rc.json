@@ -15,7 +15,8 @@
         "src/lib/api/network-types-network-members-groups.ts",
         "src/lib/api/network-types-sites.ts",
         "src/lib/api/network-types-sysinfo.ts",
-        "src/lib/api/network-types-wlan-config.ts"
+        "src/lib/api/network-types-wlan-config.ts",
+        "src/lib/tree/firewall/rule.ts"
     ],
     "reporter": [
         "text",

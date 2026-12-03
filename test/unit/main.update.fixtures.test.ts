@@ -1,10 +1,10 @@
 import { expect } from 'chai';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { fixtureDir, latestFixtureVersion, requireFixtures } from '../../tools/fixtureVersions.js';
+import { fixtureDir, hasJsonFixtures, requireFixtures, resolveFixtureVersion } from '../../tools/fixtureVersions.js';
 import { type IobCall, type MainContext, createMainContext } from '../../tools/mainTestHelpers.js';
 
-const API_DIR = fixtureDir(latestFixtureVersion() ?? 'none', 'api');
+const API_DIR = fixtureDir(resolveFixtureVersion('api', hasJsonFixtures).version, 'api');
 
 /**
  * Returns the `response` of a recorded API fixture. A fresh copy is parsed on each call, because the update methods modify their input.

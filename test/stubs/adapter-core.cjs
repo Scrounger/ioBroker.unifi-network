@@ -17,10 +17,11 @@ class Adapter {
     }
 }
 
-module.exports = {
-    Adapter,
-    I18n: {
-        init: async () => undefined,
-    },
-    getAbsoluteDefaultDataDir: () => '',
+// Shorthand exports: Node's ESM import of a CJS module only detects named exports written this way.
+const I18n = {
+    init: async () => undefined,
 };
+
+const getAbsoluteDefaultDataDir = () => '';
+
+module.exports = { Adapter, I18n, getAbsoluteDefaultDataDir };

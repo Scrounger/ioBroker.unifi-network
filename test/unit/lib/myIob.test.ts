@@ -2,7 +2,7 @@ import { expect } from 'chai';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import { fixtureDir, latestFixtureVersion, requireFixtures } from '../../../tools/fixtureVersions.js';
+import { fixtureDir, hasJsonFixtures, requireFixtures, resolveFixtureVersion } from '../../../tools/fixtureVersions.js';
 // Statische Imports: dynamische Imports laden die Module (network-api) doppelt und verfälschen die Coverage.
 import { myIob, type myTreeState } from '../../../src/lib/myIob.js';
 import type { myTreeData } from '../../../src/lib/myTypes.js';
@@ -100,6 +100,10 @@ interface TestContext {
     states: Map<string, { val: unknown; ack: boolean }>;
     stateCalls: string[];
     extendedIds: string[];
+    /** Ids of objects that were replaced as a whole with setObject (native changed). */
+    replacedIds: string[];
+    /** Debug messages of the logger. */
+    debugs: string[];
     errors: string[];
     warnings: string[];
 }
@@ -112,13 +116,17 @@ function createTestContext(): TestContext {
     const states = new Map<string, { val: unknown; ack: boolean }>();
     const stateCalls: string[] = [];
     const extendedIds: string[] = [];
+    const replacedIds: string[] = [];
+    const debugs: string[] = [];
     const errors: string[] = [];
     const warnings: string[] = [];
 
     const log = {
         level: 'debug',
         silly: (): void => undefined,
-        debug: (): void => undefined,
+        debug: (message: string): void => {
+            debugs.push(message);
+        },
         info: (): void => undefined,
         warn: (message: string): void => {
             warnings.push(message);
@@ -161,6 +169,11 @@ function createTestContext(): TestContext {
             objects.set(id, { ...existing, ...obj, common: { ...existing.common, ...obj.common } });
             return Promise.resolve();
         },
+        setObject: (id: string, obj: StoredObject): Promise<void> => {
+            replacedIds.push(id);
+            objects.set(id, obj);
+            return Promise.resolve();
+        },
         delObjectAsync: (id: string): Promise<void> => {
             objects.delete(id);
             return Promise.resolve();
@@ -177,7 +190,7 @@ function createTestContext(): TestContext {
 
     const iob = new myIob(adapter as unknown as MyIobArgs[0], utils as unknown as MyIobArgs[1]);
 
-    return { adapter, iob: toPositionalIob(iob), rawIob: iob, objects, states, stateCalls, extendedIds, errors, warnings };
+    return { adapter, iob: toPositionalIob(iob), rawIob: iob, objects, states, stateCalls, extendedIds, replacedIds, debugs, errors, warnings };
 }
 
 /**
@@ -317,6 +330,77 @@ describe('myIob (offline)', function () {
             await ctx.iob.createOrUpdateChannel(id, 'Neu');
 
             expect(ctx.objects.get(id)?.common?.name).to.equal('Alt');
+        });
+    });
+
+    describe('createOrUpdateObject(): native', () => {
+        const id = `${NAMESPACE}.devices.nat`;
+
+        it('legt ein Objekt mit native an, ohne es später zu ersetzen', async () => {
+            await ctx.rawIob.createOrUpdateDevice(id, 'Switch', { native: { vlan: 1 } });
+
+            expect(ctx.objects.get(id)?.native).to.deep.equal({ vlan: 1 });
+            expect(ctx.replacedIds).to.be.empty;
+        });
+
+        it('ändert nichts, wenn Common und native gleich sind', async () => {
+            await ctx.rawIob.createOrUpdateDevice(id, 'Switch', { native: { vlan: 1 } });
+            await ctx.rawIob.createOrUpdateDevice(id, 'Switch', { native: { vlan: 1 }, updateObject: true });
+
+            expect(ctx.replacedIds).to.be.empty;
+            expect(ctx.extendedIds).to.be.empty;
+        });
+
+        it('ersetzt das ganze Objekt, wenn sich native ändert', async () => {
+            await ctx.rawIob.createOrUpdateDevice(id, 'Switch', { native: { vlan: 1 } });
+            await ctx.rawIob.createOrUpdateDevice(id, 'Switch', { native: { vlan: 2 }, updateObject: true });
+
+            expect(ctx.replacedIds).to.deep.equal([id]);
+            expect(ctx.extendedIds).to.be.empty;
+            expect(ctx.objects.get(id)?.native).to.deep.equal({ vlan: 2 });
+        });
+
+        it('entfernt native-Schlüssel, die im neuen native fehlen', async () => {
+            await ctx.rawIob.createOrUpdateDevice(id, 'Switch', { native: { vlan: 1, mtu: 1500 } });
+            await ctx.rawIob.createOrUpdateDevice(id, 'Switch', { native: { vlan: 1 }, updateObject: true });
+
+            expect(ctx.objects.get(id)?.native).to.deep.equal({ vlan: 1 });
+        });
+
+        it('vergleicht verschachtelte native-Objekte tief', async () => {
+            await ctx.rawIob.createOrUpdateDevice(id, 'Switch', { native: { net: { vlan: 1 } } });
+            await ctx.rawIob.createOrUpdateDevice(id, 'Switch', { native: { net: { vlan: 1 } }, updateObject: true });
+            expect(ctx.replacedIds).to.be.empty;
+
+            await ctx.rawIob.createOrUpdateDevice(id, 'Switch', { native: { net: { vlan: 2 } }, updateObject: true });
+            expect(ctx.replacedIds).to.deep.equal([id]);
+        });
+
+        it('nennt im Log nur die geänderten native-Felder', async () => {
+            await ctx.rawIob.createOrUpdateDevice(id, 'Switch', { native: { vlan: 1, mtu: 1500 } });
+            await ctx.rawIob.createOrUpdateDevice(id, 'Switch', { native: { vlan: 2, mtu: 1500 }, updateObject: true });
+
+            const line = ctx.debugs.find((message: string): boolean => message.includes(`device updated '${id}'`));
+            expect(line).to.include('native changed ({"vlan":2})');
+            expect(line).to.not.include('mtu');
+        });
+
+        it('nutzt bei geändertem Namen nur extendObject und ersetzt das Objekt nicht', async () => {
+            await ctx.rawIob.createOrUpdateDevice(id, 'Alt', { native: { vlan: 1 } });
+            await ctx.rawIob.createOrUpdateDevice(id, 'Neu', { native: { vlan: 1 }, updateObject: true });
+
+            expect(ctx.extendedIds).to.deep.equal([id]);
+            expect(ctx.replacedIds).to.be.empty;
+            expect(ctx.objects.get(id)?.common?.name).to.equal('Neu');
+        });
+
+        it('gilt auch für Channels', async () => {
+            const channelId = `${id}.ch`;
+            await ctx.iob.createOrUpdateChannel(channelId, 'Kanal', undefined, false, { x: 1 });
+            await ctx.iob.createOrUpdateChannel(channelId, 'Kanal', undefined, true, { x: 2 });
+
+            expect(ctx.objects.get(channelId)?.native).to.deep.equal({ x: 2 });
+            expect(ctx.replacedIds).to.deep.equal([channelId]);
         });
     });
 
@@ -640,7 +724,7 @@ describe('myIob (offline)', function () {
 });
 
 /** Verzeichnis mit den anonymisierten API-Fixtures der neuesten Version (git-ignoriert, vom Recorder aufgezeichnet). */
-const FIXTURE_DIR = fixtureDir(latestFixtureVersion() ?? 'keine-version', 'api');
+const FIXTURE_DIR = fixtureDir(resolveFixtureVersion('api', hasJsonFixtures).version, 'api');
 
 /** Fixtures, die die Suite braucht. Fehlt eine, wird die Suite übersprungen. */
 const REQUIRED_FIXTURES = ['devicesV2', 'clientsActiveV2', 'wlanConfigV2', 'lanConfigV2', 'sysinfo', 'firewallGroup'];

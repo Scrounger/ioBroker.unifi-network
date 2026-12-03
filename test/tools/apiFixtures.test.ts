@@ -2,11 +2,11 @@ import { expect } from 'chai';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { findLeaks } from '../../tools/anonymizeFixtures.js';
-import { fixtureDir, latestFixtureVersion, requireFixtures, versionFromSysInfo } from '../../tools/fixtureVersions.js';
+import { fixtureDir, hasJsonFixtures, requireFixtures, resolveFixtureVersion, versionFromSysInfo } from '../../tools/fixtureVersions.js';
 import { getLiveConfig } from './liveHelper.test.js';
 
 /** Newest controller version with API fixtures. The tests always run against it. */
-const FIXTURE_VERSION = latestFixtureVersion() ?? 'no-version';
+const FIXTURE_VERSION = resolveFixtureVersion('api', hasJsonFixtures).version;
 const FIXTURE_DIR = fixtureDir(FIXTURE_VERSION, 'api');
 
 interface RecordedFixture {

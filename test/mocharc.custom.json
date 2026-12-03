@@ -4,7 +4,7 @@
 		"source-map-support/register"
 	],
 	"node-option": [
-		"import=tsx"
+		"import=./test/ts-node-register.mjs"
 	],
 	"watch-files": [
 		"test/**/*.test.ts"

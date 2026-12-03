@@ -14,14 +14,14 @@
  * Usage: npm run record:api [-- --dry-run] [-- --no-anonymize]
  *   --dry-run        lists the files that would be written or deleted, writes and deletes nothing
  *   --no-anonymize   writes the data unchanged: no anonymization, no removal of secret entries, no leak check
- * Required: UNIFI_HOST, UNIFI_USER, UNIFI_PASSWORD (see liveHelper.test.ts)
+ * Required: UNIFI_HOST, UNIFI_USER, UNIFI_PASSWORD (see liveSession.ts)
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { ApiEndpoints, ApiEndpoints_V2, type NetworkApi } from '../src/lib/api/network-api.js';
-import { createLiveApi, describeMessages, getLiveConfig } from '../test/tools/liveHelper.test.js';
+import { createLiveApi, describeMessages, getLiveConfig } from '../test/tools/liveSession.js';
 import { anonymize, findLeaks, removeSecretEntries } from './anonymizeFixtures.js';
 import { fixtureDir, versionFromSysInfo } from './fixtureVersions.js';
 

@@ -4,7 +4,9 @@
  * - Events the adapter evaluates are recorded interactively. The recorder names the action to trigger
  *   and waits until the matching event arrives. Enter or `s` skips a scenario, `q` ends the session.
  * - Cyclic messages (device, client, user) are recorded automatically, with at most `ENTITY_LIMIT` entities each.
- * - Writes one JSON file per event key or message type to `test/fixtures/local/<version>/events/`.
+ * - The collection and the file layout are shared with `record:all` (eventCapture.ts). Only the handled events,
+ *   the manual and the cyclic messages are kept here.
+ * - Writes to `test/fixtures/local/<version>/events/{handled,ignored,unknown}/`.
  *   `<version>` is the network application version from `sysinfo`, read before the recording starts.
  * - All documents are anonymized in one call, so placeholders match across files.
  * - Nothing is written if a leak of the controller host, user or password is detected.
@@ -15,24 +17,17 @@
  *   --missing        asks only for scenarios without a recorded message and does not overwrite existing files
  *   --dry-run        lists the files that would be written, writes nothing
  *   --no-anonymize   writes the data unchanged: no anonymization, no removal of secret entries, no leak check
- * Required: UNIFI_HOST, UNIFI_USER, UNIFI_PASSWORD (see liveHelper.test.ts)
+ * Required: UNIFI_HOST, UNIFI_USER, UNIFI_PASSWORD (see liveSession.ts)
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import path from 'node:path';
 import { createInterface, type Interface } from 'node:readline/promises';
 import { ApiEndpoints } from '../src/lib/api/network-api.js';
-import { createLiveApi, describeMessages, getLiveConfig, type LiveSession } from '../test/tools/liveHelper.test.js';
-import { anonymize, findLeaks, removeSecretEntries } from './anonymizeFixtures.js';
+import { createLiveApi, describeMessages, getLiveConfig, type LiveSession } from '../test/tools/liveSession.js';
+import { EventCollector, loadEventFixtures, writeEventFiles } from './eventCapture.js';
 import {
     CYCLIC_MESSAGES,
     ENTITY_LIMIT,
-    entityId,
-    handledEventItems,
-    isCyclicMessage,
-    isManualMessage,
     REQUIRED_CYCLIC_MESSAGES,
     SCENARIOS,
-    toFileName,
     type Scenario,
     type WsMessage,
 } from './eventScenarios.js';
@@ -40,31 +35,6 @@ import { fixtureDir, versionFromSysInfo } from './fixtureVersions.js';
 
 /** Maximum time the recorder waits for the cyclic messages at the end. */
 const CYCLIC_WAIT_MS = 60_000;
-
-/** Number of samples kept per event key and per manual message type. */
-const SAMPLES_PER_TRIGGER = 1;
-
-/** One JSON file of the events directory. */
-interface FixtureFile {
-    name: string;
-    document: Record<string, unknown>;
-}
-
-/** Collected data for one fixture file. */
-interface CollectedRecord {
-    /** `events`, the message name for manual messages or cyclic messages. */
-    message: string;
-    /** Event key, only for event fixtures. */
-    key?: string;
-    /** Cyclic messages keep a fixed number of entities, the others are single samples. */
-    cyclic: boolean;
-    /** Number of messages of this type that arrived, including those not kept. */
-    seenMessages: number;
-    /** Identifiers of the entities already kept, cyclic messages only. */
-    entities: Set<string>;
-    /** Recorded messages (`meta` and the kept `data`). */
-    samples: { meta: WsMessage['meta']; data: unknown }[];
-}
 
 type Outcome = { kind: 'done' } | { kind: 'skipped' } | { kind: 'quit' } | { kind: 'timeout' };
 
@@ -120,31 +90,23 @@ function selectScenarios(options: Options, covered: ReadonlySet<string>): Scenar
     });
 }
 
-/** Shape of a fixture file as written by `main()`. */
-interface StoredDocument {
-    message?: string;
-    samples?: { meta: WsMessage['meta']; data: unknown }[];
-}
-
 /**
- * Returns the ids of the scenarios that already have a message in the events directory.
+ * Returns the ids of the scenarios that already have a message in the events directories.
  * The stored samples are checked with the same matchers that are used during a recording.
  *
- * @param dir events directory of the controller version
+ * @param eventsDir events directory of the controller version
  */
-function coveredScenarioIds(dir: string): Set<string> {
+function coveredScenarioIds(eventsDir: string): Set<string> {
     const covered = new Set<string>();
-    if (!existsSync(dir)) {
-        return covered;
-    }
 
-    for (const file of readdirSync(dir).filter((name: string): boolean => name.endsWith('.json'))) {
-        const document = JSON.parse(readFileSync(path.join(dir, file), 'utf8')) as StoredDocument;
-        for (const sample of document.samples ?? []) {
+    for (const { document } of loadEventFixtures(eventsDir)) {
+        const message = document.message as string;
+        const samples = (document.samples ?? []) as { meta: WsMessage['meta']; data: unknown }[];
+        for (const sample of samples) {
             // event samples store one item, the matchers expect the data of the whole message
-            const message: WsMessage = { meta: sample.meta, data: document.message === 'events' ? [sample.data] : sample.data };
+            const wsMessage: WsMessage = { meta: sample.meta, data: message === 'events' ? [sample.data] : sample.data };
             for (const scenario of SCENARIOS) {
-                if (scenario.matches(message)) {
+                if (scenario.matches(wsMessage)) {
                     covered.add(scenario.id);
                 }
             }
@@ -154,10 +116,9 @@ function coveredScenarioIds(dir: string): Set<string> {
 }
 
 /**
- * Collects the messages of one session and decides what is kept.
+ * Asks the user for each scenario in turn and checks the messages against the scenario matchers.
  */
 class EventRecorder {
-    private readonly records = new Map<string, CollectedRecord>();
     private readonly matched = new Set<string>();
     private waiting: ((outcome: Outcome) => void) | undefined;
     private waitingDone: (() => boolean) | undefined;
@@ -165,10 +126,11 @@ class EventRecorder {
     constructor(
         private readonly scenarios: readonly Scenario[],
         private readonly rl: Interface,
+        private readonly collector: EventCollector,
     ) { }
 
     /**
-     * Processes one message from the events WebSocket.
+     * Processes one message from the events WebSocket: matches the scenarios and passes it to the collector.
      *
      * @param message WebSocket message
      */
@@ -179,17 +141,7 @@ class EventRecorder {
             }
         }
 
-        const name = message.meta.message;
-        if (name === 'events') {
-            for (const item of handledEventItems(message)) {
-                const key = String(item.key);
-                this.keepSample(this.recordFor(key, { message: 'events', key, cyclic: false }), { meta: message.meta, data: item }, SAMPLES_PER_TRIGGER);
-            }
-        } else if (isCyclicMessage(name)) {
-            this.keepCyclic(message);
-        } else if (isManualMessage(message)) {
-            this.keepSample(this.recordFor(toFileName(name), { message: name, cyclic: false }), { meta: message.meta, data: message.data }, SAMPLES_PER_TRIGGER);
-        }
+        this.collector.handle(message);
 
         if (this.waitingDone?.()) {
             this.waiting?.({ kind: 'done' });
@@ -238,28 +190,6 @@ class EventRecorder {
         }
     }
 
-    /**
-     * Returns the fixture files of all kept samples, sorted by name.
-     *
-     * @param recordedAt ISO timestamp written into every fixture
-     */
-    fixtures(recordedAt: string): FixtureFile[] {
-        return [...this.records.entries()]
-            .filter(([, record]: [string, CollectedRecord]): boolean => record.samples.length > 0)
-            .sort(([a]: [string, CollectedRecord], [b]: [string, CollectedRecord]): number => a.localeCompare(b))
-            .map(([name, record]: [string, CollectedRecord]): FixtureFile => ({
-                name,
-                document: {
-                    message: record.message,
-                    ...(record.key ? { key: record.key } : {}),
-                    recordedAt,
-                    ...(record.cyclic ? { entityLimit: ENTITY_LIMIT } : {}),
-                    seenMessages: record.seenMessages,
-                    samples: record.samples,
-                },
-            }));
-    }
-
     /** Returns the scenarios that have not matched a message. */
     missingScenarios(): Scenario[] {
         return this.scenarios.filter((scenario: Scenario): boolean => !this.matched.has(scenario.id));
@@ -267,65 +197,7 @@ class EventRecorder {
 
     /** Returns true if every required cyclic message delivered its full entity quota. */
     private cyclicComplete(): boolean {
-        return REQUIRED_CYCLIC_MESSAGES.every((name: string): boolean => (this.records.get(toFileName(name))?.entities.size ?? 0) >= ENTITY_LIMIT);
-    }
-
-    /**
-     * Keeps new entities of a cyclic message until the quota is reached.
-     *
-     * @param message cyclic WebSocket message
-     */
-    private keepCyclic(message: WsMessage): void {
-        const record = this.recordFor(toFileName(message.meta.message), { message: message.meta.message, cyclic: true });
-        if (!Array.isArray(message.data)) {
-            this.keepSample(record, { meta: message.meta, data: message.data }, 1);
-            return;
-        }
-
-        const fresh: unknown[] = [];
-        for (const item of message.data) {
-            if (record.entities.size >= ENTITY_LIMIT) {
-                break;
-            }
-            const id = entityId(item);
-            if (!record.entities.has(id)) {
-                record.entities.add(id);
-                fresh.push(item);
-            }
-        }
-
-        if (fresh.length > 0) {
-            record.samples.push({ meta: message.meta, data: fresh });
-        }
-    }
-
-    /**
-     * Adds a sample if the record has less than `limit` samples.
-     *
-     * @param record target record
-     * @param sample sample to keep
-     * @param limit maximum number of samples
-     */
-    private keepSample(record: CollectedRecord, sample: CollectedRecord['samples'][number], limit: number): void {
-        if (record.samples.length < limit) {
-            record.samples.push(sample);
-        }
-    }
-
-    /**
-     * Returns the record for a fixture file and counts the message.
-     *
-     * @param name file name without extension
-     * @param init initial values, used when the record is created
-     */
-    private recordFor(name: string, init: Omit<CollectedRecord, 'seenMessages' | 'entities' | 'samples'>): CollectedRecord {
-        let record = this.records.get(name);
-        if (!record) {
-            record = { ...init, seenMessages: 0, entities: new Set<string>(), samples: [] };
-            this.records.set(name, record);
-        }
-        record.seenMessages += 1;
-        return record;
+        return REQUIRED_CYCLIC_MESSAGES.every((name: string): boolean => this.collector.entityCount(name) >= ENTITY_LIMIT);
     }
 
     /**
@@ -426,7 +298,8 @@ async function main(): Promise<number> {
         process.exit(130);
     });
 
-    const recorder = new EventRecorder(scenarios, rl);
+    const collector = new EventCollector('handled');
+    const recorder = new EventRecorder(scenarios, rl, collector);
     api.on('message', (message: WsMessage): void => {
         try {
             recorder.handle(message);
@@ -454,49 +327,19 @@ async function main(): Promise<number> {
         api.logout();
     }
 
-    const recordedAt = new Date().toISOString();
-    const files = recorder.fixtures(recordedAt);
+    const files = collector.files(new Date().toISOString());
     if (files.length === 0) {
         console.error('No events recorded, nothing was written.');
         return 1;
     }
 
-    const prepared = options.noAnonymize
-        ? files.map((file: FixtureFile): Record<string, unknown> => file.document)
-        : removeSecretEntries(files.map((file: FixtureFile): Record<string, unknown> => file.document));
-    if (options.noAnonymize) {
-        console.warn('Warning: without anonymization, the data is stored unchanged.');
-    }
-    const anonymized = options.noAnonymize ? prepared : anonymize(prepared, secrets);
-    const contents = files.map((file: FixtureFile, index: number) => ({
-        name: file.name,
-        content: `${JSON.stringify({ ...anonymized[index], anonymized: !options.noAnonymize }, null, 2)}\n`,
-    }));
-
-    const leaks = options.noAnonymize ? [] : [...new Set(contents.flatMap((file) => findLeaks(file.content, secrets)))];
-    if (leaks.length > 0) {
-        console.error(`Aborted, non-anonymized data found (${leaks.length} matches). Nothing was written.`);
+    const written = writeEventFiles(eventsDir, files, secrets, {
+        dryRun: options.dryRun,
+        missing: options.missing,
+        noAnonymize: options.noAnonymize,
+    });
+    if (!written) {
         return 1;
-    }
-
-    const existing = new Set(existsSync(eventsDir) ? readdirSync(eventsDir) : []);
-    const written = contents.filter((file: { name: string }): boolean => !(options.missing && existing.has(`${file.name}.json`)));
-    const target = path.relative(process.cwd(), eventsDir);
-
-    if (options.dryRun) {
-        console.log(`\nDry run, nothing written. ${written.length} fixtures would be written to ${target}:`);
-    } else {
-        mkdirSync(eventsDir, { recursive: true });
-        for (const file of written) {
-            writeFileSync(path.join(eventsDir, `${file.name}.json`), file.content, 'utf8');
-        }
-        console.log(`\n${written.length} fixtures written to ${target}:`);
-    }
-    for (const file of written) {
-        console.log(`  ${file.name}.json`);
-    }
-    if (written.length < contents.length) {
-        console.log(`${contents.length - written.length} existing fixtures left unchanged (--missing).`);
     }
 
     const missing = recorder.missingScenarios();

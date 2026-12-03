@@ -1,7 +1,7 @@
 import { expect } from 'chai';
 import { once, type EventEmitter } from 'node:events';
 import type WebSocket from 'ws';
-import { describeMessages, getSharedLogin, loginWithRetry, type LiveSession } from './liveHelper.test.js';
+import { describeMessages, getSharedLogin, type LiveSession } from './liveHelper.test.js';
 
 /** `readyState` value of an open `ws` socket. */
 const WS_OPEN = 1;
@@ -30,7 +30,7 @@ async function waitForEvent<T = unknown>(emitter: EventEmitter, event: string, t
 }
 
 describe('UniFi Network Controller - WebSocket (live, read-only)', function () {
-    // The last test logs in again and may wait for an HTTP 429 after the short-lived session logins before it.
+    // Waits for HTTP 429 answers of the controller, if the earlier live files logged in too often.
     this.timeout(180_000);
 
     let session: LiveSession | undefined;
@@ -56,7 +56,7 @@ describe('UniFi Network Controller - WebSocket (live, read-only)', function () {
         }
 
         session = shared.session;
-        expect(shared.loggedIn, describeMessages(session.messages)).to.equal(true);
+        expect(shared.loggedIn, describeMessages(shared.session.messages)).to.equal(true);
     });
 
     it('launchEventsWs() opens the event connection', async () => {
@@ -97,16 +97,12 @@ describe('UniFi Network Controller - WebSocket (live, read-only)', function () {
         const socket = getEventsSocket();
         expect(socket, context()).to.not.be.null;
 
-        try {
-            getSession().api.logout();
+        // No login afterwards: this is the last test of the last live file, the root hook of liveHelper logs the shared session out.
+        getSession().api.logout();
 
-            if (socket && socket.readyState !== WS_CLOSED) {
-                await waitForEvent(socket, 'close', 10_000);
-            }
-            expect(getEventsSocket(), context()).to.be.null;
-        } finally {
-            // The session is shared with the other live files. Log in again so they keep a valid session.
-            await loginWithRetry(getSession());
+        if (socket && socket.readyState !== WS_CLOSED) {
+            await waitForEvent(socket, 'close', 10_000);
         }
+        expect(getEventsSocket(), context()).to.be.null;
     });
 });

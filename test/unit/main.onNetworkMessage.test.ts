@@ -1,18 +1,18 @@
 import { expect } from 'chai';
-import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { NetworkEventData } from '../../src/lib/api/network-types.js';
 import { ignoredWebSocketMessages } from '../../src/lib/myTypes.js';
 import * as tree from '../../src/lib/tree/index.js';
 import { UnifiNetwork } from '../../src/main.js';
-import { fixtureDir, latestFixtureVersion, requireFixtures } from '../../tools/fixtureVersions.js';
+import { findEventFixture, loadEventFixtures } from '../../tools/eventCapture.js';
+import { fixtureDir, requireFixtures, resolveFixtureVersion } from '../../tools/fixtureVersions.js';
 import { type AdapterStub, createAdapterStub, setCachedClient } from '../../tools/offlineAdapterStub.js';
 
 /**
  * Runs `onNetworkMessage` with the recorded WebSocket events of the newest controller version.
  * The suite fails if the events directory is missing.
  */
-const FIXTURE_VERSION = latestFixtureVersion() ?? 'keine-version';
+const FIXTURE_VERSION = resolveFixtureVersion('events', (dir: string): boolean => loadEventFixtures(dir).length > 0).version;
 const FIXTURE_DIR = fixtureDir(FIXTURE_VERSION, 'events');
 
 /** Handler methods that `onNetworkMessage` can route to. Spied in the dispatch test. */
@@ -105,10 +105,16 @@ function recordRoutes(instance: object, calls: string[]): void {
 /**
  * Loads a recorded WebSocket event of the newest controller version, as received from the controller.
  *
- * @param file fixture name without extension, e.g. `EVT_WG_Connected`
+ * Accepts the file name with or without the `event-` / `message-` prefix, e.g. `event-EVT_WG_Connected` or `EVT_WG_Connected`.
+ *
+ * @param name fixture name without extension
  */
-function loadEvent<T>(file: string): { meta: { message: string; rc?: string }; data: T } {
-    const fixture = JSON.parse(readFileSync(path.join(FIXTURE_DIR, `${file}.json`), 'utf8')) as {
+function loadEvent<T>(name: string): { meta: { message: string; rc?: string }; data: T } {
+    const loaded = findEventFixture(name);
+    if (!loaded) {
+        throw new Error(`Missing event fixture '${name}' in any controller version`);
+    }
+    const fixture = loaded.document as {
         message: string;
         samples: { meta: { message: string; rc?: string }; data: unknown }[];
     };
@@ -124,8 +130,12 @@ describe('onNetworkMessage mit aufgezeichneten Fixtures (offline)', () => {
     });
 
     it('routet jede aufgezeichnete Nachricht an genau einen Handler', async () => {
-        for (const file of readdirSync(FIXTURE_DIR).filter(name => name.endsWith('.json'))) {
-            const event = loadEvent<unknown>(file.replace(/\.json$/, ''));
+        // Only handled messages are dispatched. Ignored and unknown ones have no route.
+        for (const { file, document } of loadEventFixtures(FIXTURE_DIR).filter(({ file: name }) => name.startsWith('handled/'))) {
+            if (ignoredWebSocketMessages.includes((document as { message: string }).message)) {
+                continue;
+            }
+            const event = loadEvent<unknown>(path.basename(file, '.json'));
             const route = expectedRoute(event.meta.message);
             expect(route, `${file}: Nachricht '${event.meta.message}' hat keine erwartete Route`).to.not.equal(
                 undefined,

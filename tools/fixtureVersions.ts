@@ -77,6 +77,75 @@ export function latestFixtureVersion(root: string = FIXTURE_ROOT): string | unde
     return listFixtureVersions(root).at(-1);
 }
 
+/** Fallback warnings of this test run. Printed by `printFixtureFallbacks()`. */
+const fallbackWarnings: string[] = [];
+
+/** True once the exit hook that prints the warnings is registered. */
+let exitHookRegistered = false;
+
+/** Result of `resolveFixtureVersion()`. */
+export interface ResolvedFixtureVersion {
+    version: string;
+    /** True if an older version than the newest one is used. */
+    fallback: boolean;
+}
+
+/**
+ * Returns the newest version whose fixtures of `kind` are usable. If the newest version has none, an older one is used
+ * and a warning is recorded for `printFixtureFallbacks()`.
+ *
+ * @param kind `api` or `events`
+ * @param hasFixtures returns true if a fixture directory holds usable fixtures
+ * @param root directory that contains the version directories
+ * @returns the version to test against, `no-version` if no version has fixtures
+ */
+export function resolveFixtureVersion(kind: FixtureKind, hasFixtures: (dir: string) => boolean, root: string = FIXTURE_ROOT): ResolvedFixtureVersion {
+    const versions = listFixtureVersions(root).reverse();
+    const latest = versions[0];
+    const version = versions.find((candidate: string): boolean => hasFixtures(fixtureDir(candidate, kind, root)));
+    if (version === undefined || version === latest) {
+        return { version: version ?? latest ?? 'no-version', fallback: false };
+    }
+
+    recordFixtureFallback(`${kind} fixtures of ${latest} are missing or empty, the tests run against the fixtures of ${version}`);
+    return { version, fallback: true };
+}
+
+/**
+ * Records a fallback to an older fixture version. The warning is printed once, at the end of the process.
+ *
+ * @param warning text of the warning
+ */
+export function recordFixtureFallback(warning: string): void {
+    if (!fallbackWarnings.includes(warning)) {
+        fallbackWarnings.push(warning);
+    }
+    if (!exitHookRegistered) {
+        exitHookRegistered = true;
+        // Printed at the end of the process, after the test summary.
+        process.once('exit', (): void => printFixtureFallbacks());
+    }
+}
+
+/**
+ * Prints the fallback warnings recorded in this run and clears them. Runs at process exit, so the warnings
+ * appear after the test summary.
+ */
+export function printFixtureFallbacks(): void {
+    for (const warning of fallbackWarnings.splice(0)) {
+        console.warn(`WARNING: ${warning}`);
+    }
+}
+
+/**
+ * Returns true if a fixture directory holds at least one JSON file.
+ *
+ * @param dir fixture directory
+ */
+export function hasJsonFixtures(dir: string): boolean {
+    return existsSync(dir) && readdirSync(dir).some((name: string): boolean => name.endsWith('.json'));
+}
+
 /**
  * Returns the directory of one kind of fixtures for a version.
  *

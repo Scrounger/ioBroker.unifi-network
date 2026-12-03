@@ -2,7 +2,7 @@ import { expect } from 'chai';
 import dayjs from 'dayjs';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { fixtureDir, latestFixtureVersion, requireFixtures } from '../../tools/fixtureVersions.js';
+import { fixtureDir, hasJsonFixtures, requireFixtures, resolveFixtureVersion } from '../../tools/fixtureVersions.js';
 import { type IobCall, type MainContext, createFakeUfn, createMainContext, spyOn } from '../../tools/mainTestHelpers.js';
 import { setCachedClient, setCachedDevice } from '../../tools/offlineAdapterStub.js';
 
@@ -436,7 +436,7 @@ describe('updateVpnClients', () => {
     });
 });
 
-const API_DIR = fixtureDir(latestFixtureVersion() ?? 'none', 'api');
+const API_DIR = fixtureDir(resolveFixtureVersion('api', hasJsonFixtures).version, 'api');
 
 /**
  * Returns the `response` of a recorded API fixture.

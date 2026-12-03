@@ -75,7 +75,7 @@ describe('Geräte-Bilder über den Controller (live, read-only)', function () {
         }
 
         session = shared.session;
-        expect(shared.loggedIn, describeMessages(session.messages)).to.equal(true);
+        expect(shared.loggedIn, describeMessages(shared.session.messages)).to.equal(true);
 
         models = (await getSession().api.getDeviceModels_V2()) ?? [];
     });

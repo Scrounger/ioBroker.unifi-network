@@ -4,9 +4,9 @@ import path from 'node:path';
 import type { NetworkApi } from '../../../src/lib/api/network-api.js';
 import { messageHandler, resetListCachesForTests } from '../../../src/lib/messageHandler.js';
 import type { JsonConfigAutocompleteSendTo } from '../../../src/lib/myTypes.js';
-import { fixtureDir, latestFixtureVersion, requireFixtures } from '../../../tools/fixtureVersions.js';
+import { fixtureDir, hasJsonFixtures, requireFixtures, resolveFixtureVersion } from '../../../tools/fixtureVersions.js';
 
-const API_DIR = fixtureDir(latestFixtureVersion() ?? 'none', 'api');
+const API_DIR = fixtureDir(resolveFixtureVersion('api', hasJsonFixtures).version, 'api');
 
 /**
  * Returns the `response` of a recorded API fixture.

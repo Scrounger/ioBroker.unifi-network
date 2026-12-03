@@ -1,25 +1,28 @@
 import { expect } from 'chai';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import type { NetworkEventData, NetworkEventMeta } from '../../../src/lib/api/network-types.js';
 import { disconnectDebounceList, eventHandler } from '../../../src/lib/eventHandler.js';
 import * as tree from '../../../src/lib/tree/index.js';
-import { fixtureDir, latestFixtureVersion, requireFixtures } from '../../../tools/fixtureVersions.js';
+import { findEventFixture, loadEventFixtures } from '../../../tools/eventCapture.js';
+import { fixtureDir, requireFixtures, resolveFixtureVersion } from '../../../tools/fixtureVersions.js';
 import { type AdapterStub, createAdapterStub, setCachedClient, setCachedDevice } from '../../../tools/offlineAdapterStub.js';
 
 /**
  * Runs the event handlers against the recorded fixtures of the newest controller version.
  * The suite fails if the events directory is missing.
  */
-const FIXTURE_DIR = fixtureDir(latestFixtureVersion() ?? 'keine-version', 'events');
+const FIXTURE_DIR = fixtureDir(resolveFixtureVersion('events', (dir: string): boolean => loadEventFixtures(dir).length > 0).version, 'events');
 
 /**
- * First recorded sample of a fixture, e.g. `EVT_WG_Connected`.
+ * First recorded sample of a fixture, e.g. `EVT_WG_Connected`. Accepts the name with or without the `event-` / `message-` prefix.
  *
  * @param file fixture name without extension
  */
 function sampleOf<T = NetworkEventData>(file: string): { meta: NetworkEventMeta; data: T } {
-    const fixture = JSON.parse(readFileSync(path.join(FIXTURE_DIR, `${file}.json`), 'utf8')) as {
+    const loaded = findEventFixture(file);
+    if (!loaded) {
+        throw new Error(`Missing event fixture '${file}' in any controller version`);
+    }
+    const fixture = loaded.document as unknown as {
         samples: { meta: NetworkEventMeta; data: T }[];
     };
     return { meta: fixture.samples[0].meta, data: fixture.samples[0].data };
