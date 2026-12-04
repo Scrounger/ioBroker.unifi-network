@@ -3,19 +3,6 @@
     "name": "unifi-network",
     "version": "1.6.4",
     "news": {
-      "1.7.0": {
-        "en": "From Network >= 11.x: LAN and WLAN IDs changed to UUID. Old datapoints must be deleted manually.",
-        "de": "Ab Network >= 11.x: LAN- und WLAN-IDs wurden auf UUID umgestellt. Die alten Datenpunkte müssen manuell gelöscht werden.",
-        "ru": "Начиная с Network >= 11.x: идентификаторы LAN и WLAN переведены на UUID. Старые объекты данных необходимо удалить вручную.",
-        "pt": "A partir do Network >= 11.x: os IDs de LAN e WLAN foram alterados para UUID. Os datapoints antigos devem ser excluídos manualmente.",
-        "nl": "Vanaf Network >= 11.x: LAN- en WLAN-ID's zijn overgezet naar UUID. De oude datapunten moeten handmatig worden verwijderd.",
-        "fr": "À partir de Network >= 11.x : les ID LAN et WLAN sont passés à UUID. Les anciens points de données doivent être supprimés manuellement.",
-        "it": "Da Network >= 11.x: gli ID di LAN e WLAN sono stati convertiti in UUID. I vecchi datapoint devono essere eliminati manualmente.",
-        "es": "A partir de Network >= 11.x: los ID de LAN y WLAN se han cambiado a UUID. Los puntos de datos antiguos deben eliminarse manualmente.",
-        "pl": "Od Network >= 11.x: identyfikatory LAN i WLAN zostały przełączone na UUID. Stare punkty danych należy usunąć ręcznie.",
-        "uk": "Починаючи з Network >= 11.x: ідентифікатори LAN і WLAN переведено на UUID. Старі точки даних необхідно видалити вручну.",
-        "zh-cn": "Network >= 11.x 起：LAN 和 WLAN 的 ID 已改为 UUID。旧的数据点需要手动删除。"
-      },
       "1.6.4": {
         "en": "dependencies updated",
         "de": "Abhängigkeiten aktualisiert",
@@ -108,6 +95,48 @@
         "zh-cn": "v.10.2.105 以来的快速测试事件垃圾邮件错误修复\n事件消息改进#68#54\n更新依赖关系\n支持自定义端口上的 Unifi OS 添加( 如 UniFi OS 服务器) # 65\n错误修正: vpn 错误显示为 lan\n添加的系统信息 # 63\n上端口状态, rx/tx 错误和 rx/tx 已丢弃\n事件消息改进# 64\n读取控制器版本后添加了# 59\n选项设置客户端连接事件的调试级别\n为设备添加属性版本\n满足对象创建条件已删除, 以防止创建和删除对象\n梦幻机器兼容性事件信息 < v10.x 添加# 72\n添加了网络标签翻译\n降级@iobrocco/adapter-core 到 v3.3.1 防止与 js- control 冲突 < v7.1.0 在罕见的情况下 # 56"
       }
     },
+    "messages": [
+      {
+        "condition": {
+          "operand": "and",
+          "rules": [
+            "oldVersion<1.7.0",
+            "newVersion>=1.7.0",
+            "installed"
+          ]
+        },
+        "title": {
+          "en": "LAN and WLAN IDs changed",
+          "de": "LAN- und WLAN-IDs geändert",
+          "ru": "Идентификаторы LAN и WLAN изменились",
+          "pt": "IDs de LAN e WLAN alterados",
+          "nl": "LAN- en WLAN-ID's gewijzigd",
+          "fr": "Les ID LAN et WLAN ont changé",
+          "it": "ID di LAN e WLAN modificati",
+          "es": "Los ID de LAN y WLAN han cambiado",
+          "pl": "Zmieniono identyfikatory LAN i WLAN",
+          "uk": "Змінено ідентифікатори LAN і WLAN",
+          "zh-cn": "LAN 和 WLAN 的 ID 已更改"
+        },
+        "text": {
+          "en": "From Unifi Network >= 11.x: LAN and WLAN IDs changed to UUID. Old datapoints must be deleted manually.",
+          "de": "Ab Network >= 11.x: LAN- und WLAN-IDs wurden auf UUID umgestellt. Die alten Datenpunkte müssen manuell gelöscht werden.",
+          "ru": "Начиная с Network >= 11.x: идентификаторы LAN и WLAN переведены на UUID. Старые объекты данных необходимо удалить вручную.",
+          "pt": "A partir do Network >= 11.x: os IDs de LAN e WLAN foram alterados para UUID. Os datapoints antigos devem ser excluídos manualmente.",
+          "nl": "Vanaf Network >= 11.x: LAN- en WLAN-ID's zijn overgezet naar UUID. De oude datapunten moeten handmatig worden verwijderd.",
+          "fr": "À partir de Network >= 11.x : les ID LAN et WLAN sont passés à UUID. Les anciens points de données doivent être supprimés manuellement.",
+          "it": "Da Network >= 11.x: gli ID di LAN e WLAN sono stati convertiti in UUID. I vecchi datapoint devono essere eliminati manualmente.",
+          "es": "A partir de Network >= 11.x: los ID de LAN y WLAN se han cambiado a UUID. Los puntos de datos antiguos deben eliminarse manualmente.",
+          "pl": "Od Network >= 11.x: identyfikatory LAN i WLAN zostały przełączone na UUID. Stare punkty danych należy usunąć ręcznie.",
+          "uk": "Починаючи з Network >= 11.x: ідентифікатори LAN і WLAN переведено на UUID. Старі точки даних необхідно видалити вручну.",
+          "zh-cn": "Network >= 11.x 起：LAN 和 WLAN 的 ID 已改为 UUID。旧的数据点需要手动删除。"
+        },
+        "level": "warn",
+        "buttons": [
+          "ok"
+        ]
+      }
+    ],
     "titleLang": {
       "en": "Unifi Network",
       "de": "Unifi-Netzwerk",
