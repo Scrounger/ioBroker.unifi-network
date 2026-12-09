@@ -1,4 +1,14 @@
 # Older changes
+## 1.6.0 (2026-11-17)
+
+- (Scrounger) enable / disable ports added #150
+- (Scrounger) momment replaced with day.js
+- (Scrounger) dependencies updated #116
+- (Scrounger) revert bug fix for expired token #124
+- (Scrounger) channel / device name undefined bug fix #116
+- (Scrounger) vpn client handling optimized
+- (Scrounger) event messages improved #122 #115
+
 ## 1.5.0 (2026-06-23)
 
 - (Scrounger) vpn event handler for network >= 10.3.x added #89
