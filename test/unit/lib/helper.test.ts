@@ -84,14 +84,15 @@ describe('helper', () => {
             stub = createAdapterStub();
         });
 
-        it('radioToFrequency ordnet ng und na den Frequenzb\u00e4ndern zu', () => {
+        it('radioToFrequency ordnet ng, na und 6e den Frequenzb\u00e4ndern zu', () => {
             expect(radioToFrequency('ng', stub.adapter)).to.equal('2.4 GHz');
             expect(radioToFrequency('na', stub.adapter)).to.equal('5 GHz');
+            expect(radioToFrequency('6e', stub.adapter)).to.equal('6 GHz');
             expect(stub.warnings).to.have.length(0);
         });
 
         it('radioToFrequency gibt unbekannte Werte zur\u00fcck und warnt', () => {
-            expect(radioToFrequency('6e', stub.adapter)).to.equal('6e');
+            expect(radioToFrequency('foo', stub.adapter)).to.equal('foo');
             expect(radioToFrequency(undefined, stub.adapter)).to.equal(null);
             expect(stub.warnings).to.have.length(2);
         });

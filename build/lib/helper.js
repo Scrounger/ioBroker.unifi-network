@@ -89,6 +89,9 @@ export function radioToFrequency(radioVal, adapter) {
     else if (radioVal === 'na') {
         return '5 GHz';
     }
+    else if (radioVal === '6e') {
+        return '6 GHz';
+    }
     else {
         adapter.log.warn(`[myHelper.radioToFrequency] radio ${radioVal} interpreter not implemented! Please create an issue on github.`);
         return radioVal ? radioVal : null;
