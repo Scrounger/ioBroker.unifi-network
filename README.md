@@ -118,6 +118,9 @@ Fixtures are stored in `test/fixtures/local/` and are git-ignored, as they conta
 	Placeholder for the next version (at the beginning of the line):
 	### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+- (GermanBluefox) state `isOnline` of clients has the role `sensor.presence` instead of `indicator.reachable`
+
 ### 1.7.0 (2026-12-09)
 - (Scrounger) Network >= 11.x types adopted
 - (Scrounger) dependencies updated
