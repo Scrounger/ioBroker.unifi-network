@@ -134,6 +134,9 @@ export var client;
             isOnline: {
                 id: 'isOnline',
                 iobType: 'boolean',
+                // the presence of a phone, tablet or guest in the network, not the reachability of a device that
+                // should always be online: else every client that left the WLAN is reported as unreachable
+                role: 'sensor.presence',
                 name: 'Is client online',
                 valFromProperty: 'last_seen',
                 subscribeMe: true,
