@@ -252,6 +252,129 @@ describe('messageHandler (offline, synthetische Daten)', () => {
         });
     });
 
+    describe('gleichzeitige Anfragen und fehlgeschlagene Abfragen', () => {
+        type ListHandler = (message: ioBroker.Message, adapter: ioBroker.Adapter, ufn: NetworkApi | undefined) => Promise<void>;
+
+        const configuration = { _id: 'id1', name: 'Eintrag' };
+        const lists: { command: string; list: ListHandler; getter: keyof NetworkApi; data: unknown }[] = [
+            { command: 'deviceList', list: messageHandler.device.list, getter: 'getDevices_V2', data: { network_devices: [{ name: 'AP', mac: MAC_1 }] } },
+            { command: 'clientList', list: messageHandler.client.list, getter: 'getClients', data: [{ name: 'Laptop', mac: MAC_1 }] },
+            { command: 'wlanList', list: messageHandler.wlan.list, getter: 'getWlanConfig_V2', data: [{ configuration }] },
+            { command: 'lanList', list: messageHandler.lan.list, getter: 'getLanConfig_V2', data: [{ configuration }] },
+            { command: 'firewallGroupList', list: messageHandler.firewall.group.list, getter: 'getFirewallGroup', data: [configuration] },
+        ];
+
+        const now = Date.now;
+
+        afterEach(() => {
+            Date.now = now;
+        });
+
+        for (const { command, list, getter, data } of lists) {
+            it(`${command}: fragt den Controller bei gleichzeitigen Anfragen nur einmal`, async () => {
+                const { adapter, sent } = createAdapterSpy();
+                let calls = 0;
+                const ufn = createApi({
+                    [getter]: async () => {
+                        calls++;
+                        await new Promise(resolve => setImmediate(resolve));
+                        return data;
+                    },
+                });
+
+                // The admin sends one message per table row as soon as the tab is opened.
+                await Promise.all(Array.from({ length: 39 }, () => list(createMessage(command), adapter, ufn)));
+
+                expect(calls).to.equal(1);
+                expect(sent).to.have.length(39);
+                for (const message of sent) {
+                    expect(message.list).to.have.length(1);
+                }
+            });
+
+            it(`${command}: beantwortet eine spätere Anfrage aus dem Cache`, async () => {
+                const { adapter, sent } = createAdapterSpy();
+                let calls = 0;
+                const ufn = createApi({ [getter]: () => Promise.resolve(++calls && data) });
+
+                await list(createMessage(command), adapter, ufn);
+                Date.now = () => now() + 60_000;
+                await list(createMessage(command), adapter, ufn);
+
+                expect(calls).to.equal(1);
+                expect(sent[1].list).to.deep.equal(sent[0].list);
+            });
+
+            it(`${command}: teilt auch eine fehlgeschlagene Abfrage`, async () => {
+                const { adapter, sent } = createAdapterSpy();
+                let calls = 0;
+                const ufn = createApi({
+                    [getter]: async () => {
+                        calls++;
+                        await new Promise(resolve => setImmediate(resolve));
+                        return undefined;
+                    },
+                });
+
+                await Promise.all(Array.from({ length: 39 }, () => list(createMessage(command), adapter, ufn)));
+
+                expect(calls).to.equal(1);
+                expect(sent.map(message => message.list.length)).to.deep.equal(Array(39).fill(0));
+            });
+
+            it(`${command}: wartet nicht auf eine hängende Abfrage`, async () => {
+                const { adapter, sent } = createAdapterSpy();
+                let calls = 0;
+                let finishFirst: (value: unknown) => void = () => {};
+                const ufn = createApi({
+                    [getter]: () => (++calls === 1 ? new Promise(resolve => (finishFirst = resolve)) : Promise.resolve(data)),
+                });
+
+                const hanging = list(createMessage(command), adapter, ufn);
+                Date.now = () => now() + 60_000;
+                await list(createMessage(command), adapter, ufn);
+
+                expect(sent).to.have.length(1);
+                expect(sent[0].list).to.have.length(1);
+
+                // The late end of the first request must not drop the list of the second one.
+                finishFirst(undefined);
+                await hanging;
+                await list(createMessage(command), adapter, ufn);
+
+                expect(calls).to.equal(2);
+                expect(sent[2].list).to.have.length(1);
+            });
+
+            it(`${command}: behält die leere Liste einer fehlgeschlagenen Abfrage nicht`, async () => {
+                const { adapter, sent } = createAdapterSpy();
+                let calls = 0;
+                const ufn = createApi({ [getter]: () => Promise.resolve(++calls === 1 ? undefined : data) });
+
+                await list(createMessage(command), adapter, ufn);
+                await list(createMessage(command), adapter, ufn);
+
+                expect(sent[0].list).to.deep.equal([]);
+                expect(sent[1].list).to.have.length(1);
+            });
+
+            it(`${command}: fragt nach einem Fehler erneut`, async () => {
+                const { adapter, sent } = createAdapterSpy();
+                let calls = 0;
+                const ufn = createApi({
+                    [getter]: () => (++calls === 1 ? Promise.reject(new Error('test')) : Promise.resolve(data)),
+                });
+
+                const error = await list(createMessage(command), adapter, ufn).catch((e: unknown) => e);
+                await list(createMessage(command), adapter, ufn);
+
+                expect(error).to.be.instanceOf(Error);
+                expect(sent).to.have.length(1);
+                expect(sent[0].list).to.have.length(1);
+            });
+        }
+    });
+
     describe('stateList', () => {
         it('kennzeichnet Kanäle und Zustände und sortiert nach Wert', async () => {
             const messageHandler = await loadMessageHandler();
