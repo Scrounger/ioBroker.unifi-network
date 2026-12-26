@@ -30,7 +30,7 @@ real time. An agent can see which clients are online and where, and control the 
 client, switch a WLAN or the internet access of a LAN, restart a device, switch PoE ports.
 
 Commands (sendTo unifi-network.0), all answer a list [{label, value}] sorted by label; each list is read once and
-kept until the adapter restarts (new clients are missing, empty if asked before the connection):
+kept until the adapter restarts (new clients are missing); empty without an answer, then the next message asks again:
 - clientList: the clients: label "<name> (<mac>)", value = the MAC (the ID part of clients.users.<mac>).
 - deviceList: the UniFi devices: label "<name> (<mac>)", value = the MAC (devices.<mac>).
 - wlanList: the WLANs: label = the name (SSID), value = the id (wlan.<id>).
