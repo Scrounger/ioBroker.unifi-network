@@ -877,7 +877,9 @@ describe('NetworkApi: Anfragen-Helfer (offline)', () => {
         it('setzt bei Erfolg ohne State-ID keinen State', async () => {
             const { api, stub } = createApi();
 
-            await api.checkCommandSuccessful({ statusCode: 201 } as unknown as Dispatcher.ResponseData<unknown>, '[test]', 'reboot');
+            const accepted = await api.checkCommandSuccessful({ statusCode: 201 } as unknown as Dispatcher.ResponseData<unknown>, '[test]', 'reboot');
+
+            expect(accepted).to.equal(true);
 
             expect(stub.states.size).to.equal(0);
             expect(stub.errors).to.deep.equal([]);
@@ -886,7 +888,9 @@ describe('NetworkApi: Anfragen-Helfer (offline)', () => {
         it('meldet den Statuscode bei einem Fehler', async () => {
             const { api, stub } = createApi();
 
-            await api.checkCommandSuccessful({ statusCode: 500 } as unknown as Dispatcher.ResponseData<unknown>, '[test]', 'reboot', 'id');
+            const accepted = await api.checkCommandSuccessful({ statusCode: 500 } as unknown as Dispatcher.ResponseData<unknown>, '[test]', 'reboot', 'id');
+
+            expect(accepted).to.equal(false);
 
             expect(stub.errors.some(message => message.includes('status code: 500'))).to.equal(true);
             expect(stub.states.size).to.equal(0);

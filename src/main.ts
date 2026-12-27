@@ -53,6 +53,9 @@ export class UnifiNetwork extends utils.Adapter {
 		}
 	}
 
+	/** Last confirmed value (ack = true) per writable state, restored if a command is rejected */
+	confirmedValues: Map<string, ioBroker.StateValue> = new Map();
+
 	subscribedList: string[] = [];
 
 	eventListener = async (event: NetworkEvent): Promise<void> => {
@@ -167,10 +170,64 @@ export class UnifiNetwork extends utils.Adapter {
 		const logPrefix = '[onStateChange]:';
 
 		const writeValKey = id.replace(`.${objectId}.`, '.').replace(`${this.namespace}.`, '');
-		if (this.myIob?.statesWithWriteFunction[writeValKey] && objectId) {
-			await this.myIob.statesWithWriteFunction[writeValKey](state.val, id, cache[objectId], this);
+		const writeVal = this.myIob?.statesWithWriteFunction[writeValKey];
+		if (writeVal && objectId) {
+			let isAccepted = false;
+
+			try {
+				// write functions return false if the command was not accepted
+				isAccepted = (await writeVal(state.val, id, cache[objectId], this)) !== false;
+			} finally {
+				if (!isAccepted) {
+					await this.restoreConfirmedValue(id);
+				}
+			}
 		} else {
 			this.log.debug(`${logPrefix} ${logLabel} state ${id} changed: ${state.val} (ack = ${state.ack}) -> not implemented`);
+		}
+	}
+
+	/**
+	 * Writes the last confirmed value back after a rejected command, so the state shows the real value again
+	 *
+	 * @param id id of the state
+	 */
+	private async restoreConfirmedValue(id: string): Promise<void> {
+		const logPrefix = '[restoreConfirmedValue]:';
+
+		const val = this.confirmedValues.get(id);
+		if (val === undefined) {
+			this.log.debug(`${logPrefix} no confirmed value known for state '${id}'`);
+			return;
+		}
+
+		await this.setState(id, { val, ack: true });
+		this.log.debug(`${logPrefix} command rejected, state '${id}' set back to '${val}'`);
+	}
+
+	/**
+	 * Remembers the confirmed values of all writable states. Needed after the start, because unchanged states trigger no state change.
+	 */
+	private async loadConfirmedValues(): Promise<void> {
+		const logPrefix = '[loadConfirmedValues]:';
+
+		try {
+			if (this.myIob) {
+				const names = new Set(Object.keys(this.myIob.statesWithWriteFunction).map(key => key.substring(key.lastIndexOf('.') + 1)));
+
+				for (const name of names) {
+					const states = await this.getStatesAsync(`${this.namespace}.*.${name}`);
+
+					for (const [id, state] of Object.entries(states)) {
+						// values received by onStateChange in the meantime are newer
+						if (state?.ack && !this.confirmedValues.has(id)) {
+							this.confirmedValues.set(id, state.val);
+						}
+					}
+				}
+			}
+		} catch (error: any) {
+			this.log.error(`${logPrefix} error: ${error}, stack: ${error.stack}`);
 		}
 	}
 	//#endregion
@@ -231,8 +288,8 @@ export class UnifiNetwork extends utils.Adapter {
 		try {
 			this.ufn?.clearConnectionTimeouts();
 
-			this.removeListener('message', this.eventListener);
-			this.removeListener('pong', this.pongListener);
+			this.ufn?.removeListener('message', this.eventListener);
+			this.ufn?.removeListener('pong', this.pongListener);
 
 			this.clearTimeout(this.aliveTimeout);
 			this.clearTimeout(this.pingTimeout);
@@ -282,6 +339,10 @@ export class UnifiNetwork extends utils.Adapter {
 			if (state) {
 				if (state.from.includes(this.namespace)) {
 					// internal changes
+					if (state.ack) {
+						this.confirmedValues.set(id, state.val);
+					}
+
 					if (this.myIob?.getIdLastPart(id) === 'imageUrl') {
 						if (this.config.clientImageDownload && (id.startsWith(`${this.namespace}.${tree.client.idChannelUsers}.`) || id.startsWith(`${this.namespace}.${tree.client.idChannelGuests}.`))) {
 							await this.downloadImage(state.val as string, [this.myIob.getIdWithoutLastPart(id)]);
@@ -334,6 +395,7 @@ export class UnifiNetwork extends utils.Adapter {
 				}
 			} else {
 				// The state was deleted
+				this.confirmedValues.delete(id);
 				this.log.info(`state ${id} deleted`);
 			}
 
@@ -412,6 +474,8 @@ export class UnifiNetwork extends utils.Adapter {
 				await this.updateRealTimeApiData(isAdapterStart);
 
 				await this.updateApiData(isAdapterStart);
+
+				await this.loadConfirmedValues();
 
 				this.sendPing(isAdapterStart);
 			} else {

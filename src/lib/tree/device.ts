@@ -210,12 +210,12 @@ export namespace device {
                 read: true,
                 write: true,
                 def: false,
-                async writeVal(val: boolean, id: string, device: NetworkDevice, adapter: ioBroker.myAdapter): Promise<void> {
+                async writeVal(val: boolean, id: string, device: NetworkDevice, adapter: ioBroker.myAdapter): Promise<boolean> {
                     const logPrefix = `[tree.device.disabled]:`;
 
                     const result = await adapter.ufn?.sendData(`${adapter.ufn.getApiEndpoint(ApiEndpoints.deviceRest)}/${device._id.trim()}`, { disabled: val }, 'PUT');
 
-                    await adapter.ufn?.checkCommandSuccessful(result, logPrefix, `${val ? 'disable' : 'enable'} access point '${device.name}' (mac: ${device.mac})`);
+                    return (await adapter.ufn?.checkCommandSuccessful(result, logPrefix, `${val ? 'disable' : 'enable'} access point '${device.name}' (mac: ${device.mac})`)) ?? false;
                 },
             },
             fan_level: {
@@ -301,12 +301,12 @@ export namespace device {
                     'off': 'off',
                     'default': 'default'
                 },
-                async writeVal(val: string, id: string, device: NetworkDevice, adapter: ioBroker.myAdapter): Promise<void> {
+                async writeVal(val: string, id: string, device: NetworkDevice, adapter: ioBroker.myAdapter): Promise<boolean> {
                     const logPrefix = `[tree.device.led_override]:`;
 
                     const result = await adapter.ufn?.sendData(`${adapter.ufn.getApiEndpoint(ApiEndpoints.deviceRest)}/${device._id.trim()}`, { led_override: val }, 'PUT');
 
-                    await adapter.ufn?.checkCommandSuccessful(result, logPrefix, `LED override to '${val}' - '${device.name}' (mac: ${device.mac})`);
+                    return (await adapter.ufn?.checkCommandSuccessful(result, logPrefix, `LED override to '${val}' - '${device.name}' (mac: ${device.mac})`)) ?? false;
                 },
             },
             last_seen: {
@@ -380,7 +380,7 @@ export namespace device {
                         name: 'enabled',
                         read: true,
                         write: true,
-                        async writeVal(val: boolean, id: string, device: NetworkDevice, adapter: ioBroker.myAdapter): Promise<void> {
+                        async writeVal(val: boolean, id: string, device: NetworkDevice, adapter: ioBroker.myAdapter): Promise<boolean> {
                             const logPrefix = `[tree.device.port.enable]`;
                             const port_idx = parseInt(adapter.myIob!.getIdLastPart(adapter.myIob!.getIdWithoutLastPart(id)).replace('port_', ''));
                             const port_overrides = structuredClone(device.port_overrides ?? []);
@@ -389,21 +389,21 @@ export namespace device {
                             const override = port_overrides.find(x => x.port_idx === port_idx);
                             if (!override) {
                                 adapter.log.error(`${logPrefix} ${device.name} (mac: ${device.mac}) - Port ${port_idx}: enable/disable not possible, no port_overrides entry exists for this port!`);
-                                return;
+                                return false;
                             }
                             if (override.portconf_id) {
                                 // ethernet port profile is configured, enable/disable not possible
                                 adapter.log.error(`${logPrefix} ${device.name} (mac: ${device.mac}) - Port ${port_idx}: switch enable/disable not possible, because 'ethernet port profile' is configured!`);
-                                return;
+                                return false;
                             }
                             if (override.port_security_mac_address?.length) {
                                 adapter.log.error(`${logPrefix} Port ${port_idx} uses MAC address filtering, not changed`);
-                                return;
+                                return false;
                             }
                             override.port_security_enabled = !val;
 
                             const result = await adapter.ufn?.sendData(`${adapter.ufn.getApiEndpoint(ApiEndpoints.deviceRest)}/${device._id.trim()}`, { port_overrides }, 'PUT');
-                            await adapter.ufn?.checkCommandSuccessful(result, logPrefix, `port ${port_idx} ${val ? 'enable' : 'disable'} - '${device.name}' (mac: ${device.mac})`);
+                            return (await adapter.ufn?.checkCommandSuccessful(result, logPrefix, `port ${port_idx} ${val ? 'enable' : 'disable'} - '${device.name}' (mac: ${device.mac})`)) ?? false;
                         }
                     },
                     is_uplink: {
@@ -424,7 +424,7 @@ export namespace device {
                         readVal(val: string, adapter: ioBroker.myAdapter, device: NetworkDevice, channel: NetworkDevicePortTable, id: string): ioBroker.StateValue {
                             return val === 'auto';
                         },
-                        async writeVal(val: boolean, id: string, device: NetworkDevice, adapter: ioBroker.myAdapter): Promise<void> {
+                        async writeVal(val: boolean, id: string, device: NetworkDevice, adapter: ioBroker.myAdapter): Promise<boolean> {
                             const logPrefix = `[tree.devices.port.port_switchPoe]`;
 
                             try {
@@ -436,21 +436,23 @@ export namespace device {
                                     const override = port_overrides.find(x => x.port_idx === port_idx);
                                     if (!override) {
                                         adapter.log.error(`${logPrefix} ${device.name} (mac: ${device.mac}) - Port ${port_idx}: switch poe not possible, no port_overrides entry exists for this port!`);
-                                        return;
+                                        return false;
                                     }
                                     if (override.portconf_id) {
                                         // ethernet port profile is configured, switch poe not possible
                                         adapter.log.error(`${logPrefix} ${device.name} (mac: ${device.mac}) - Port ${port_idx}: switch poe not possible, because 'ethernet port profile' is configured!`);
-                                        return;
+                                        return false;
                                     }
                                     override.poe_mode = val ? 'auto' : 'off';
 
                                     const result = await adapter.ufn?.sendData(`${adapter.ufn.getApiEndpoint(ApiEndpoints.deviceRest)}/${device._id.trim()}`, { port_overrides }, 'PUT');
-                                    await adapter.ufn?.checkCommandSuccessful(result, logPrefix, `command sent: switch poe power - '${val ? 'on' : 'off'}' '${device.name}' (mac: ${device.mac}) - Port ${port_idx}`);
+                                    return (await adapter.ufn?.checkCommandSuccessful(result, logPrefix, `command sent: switch poe power - '${val ? 'on' : 'off'}' '${device.name}' (mac: ${device.mac}) - Port ${port_idx}`)) ?? false;
                                 }
                             } catch (error: any) {
                                 adapter.log.error(`${logPrefix} error: ${error}, stack: ${error.stack}`);
                             }
+
+                            return false;
                         },
                     },
                     poe_cycle: {
@@ -615,7 +617,7 @@ export namespace device {
                         name: 'transmit power',
                         write: true,
                         states: ['low', 'medium', 'high', 'auto', 'disabled', 'custom'],
-                        async writeVal(val: string, id: string, device: NetworkDevice, adapter: ioBroker.myAdapter): Promise<void> {
+                        async writeVal(val: string, id: string, device: NetworkDevice, adapter: ioBroker.myAdapter): Promise<boolean> {
 
                             if (adapter.myIob) {
                                 const channelNr = parseInt(adapter.myIob.getIdLastPart(adapter.myIob.getIdWithoutLastPart(id)));
@@ -633,7 +635,7 @@ export namespace device {
 
                                             const result = await adapter.ufn?.sendData(`${adapter.ufn.getApiEndpoint(ApiEndpoints.deviceRest)}/${device._id.trim()}`, { radio_table: txPowerModes }, 'PUT');
 
-                                            await adapter.ufn?.checkCommandSuccessful(result, logPrefix, `changed power mode to '${val}' of channel '${txPowerModes[channelNr].name}' for access point '${device.name}' (mac: ${device.mac})`);
+                                            return (await adapter.ufn?.checkCommandSuccessful(result, logPrefix, `changed power mode to '${val}' of channel '${txPowerModes[channelNr].name}' for access point '${device.name}' (mac: ${device.mac})`)) ?? false;
                                         }
                                     } else {
                                         adapter.log.warn(`${logPrefix} ${device.name} (mac: ${device.mac}): changing value not possible, device is in state '${device.state}'`);
@@ -642,6 +644,8 @@ export namespace device {
                                     adapter.log.error(`${logPrefix} error: ${error}, stack: ${error.stack}`);
                                 }
                             }
+
+                            return false;
                         },
                     },
                     // tx_power_max: {

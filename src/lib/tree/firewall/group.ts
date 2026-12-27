@@ -15,16 +15,18 @@ export namespace group {
                 name: 'name',
                 write: true,
                 required: true,
-                async writeVal(val: string, id: string, device: FirewallGroup, adapter: ioBroker.myAdapter): Promise<void> {
+                async writeVal(val: string, id: string, device: FirewallGroup, adapter: ioBroker.myAdapter): Promise<boolean> {
                     const logPrefix = `[firewallGroup.name]`;
 
                     try {
                         const result = await adapter.ufn?.sendData(`${adapter.ufn.getApiEndpoint(ApiEndpoints.firewallGroup)}/${device._id.trim()}`, { name: val }, 'PUT');
 
-                        await adapter.ufn?.checkCommandSuccessful(result, logPrefix, `firewall group '${device.name}' - 'name' set to '${val}' (id: ${device._id})`);
+                        return (await adapter.ufn?.checkCommandSuccessful(result, logPrefix, `firewall group '${device.name}' - 'name' set to '${val}' (id: ${device._id})`)) ?? false;
                     } catch (error: any) {
                         adapter.log.error(`${logPrefix} error: ${error}, stack: ${error.stack}`);
                     }
+
+                    return false;
                 },
             },
             group_members: {
@@ -34,18 +36,20 @@ export namespace group {
                 readVal(val: string, adapter: ioBroker.myAdapter, device: FirewallGroup, channel: FirewallGroup, id: string): ioBroker.StateValue {
                     return JSON.stringify(val);
                 },
-                async writeVal(val: string, id: string, device: FirewallGroup, adapter: ioBroker.myAdapter): Promise<void> {
+                async writeVal(val: string, id: string, device: FirewallGroup, adapter: ioBroker.myAdapter): Promise<boolean> {
                     const logPrefix = `[firewallGroup.group_members]`;
 
                     try {
                         const memObj = JSON.parse(val);
                         const result = await adapter.ufn?.sendData(`${adapter.ufn.getApiEndpoint(ApiEndpoints.firewallGroup)}/${device._id.trim()}`, { group_members: memObj }, 'PUT');
 
-                        await adapter.ufn?.checkCommandSuccessful(result, logPrefix, `firewall group '${device.name}' - 'members' set to '${val}' (id: ${device._id})`);
+                        return (await adapter.ufn?.checkCommandSuccessful(result, logPrefix, `firewall group '${device.name}' - 'members' set to '${val}' (id: ${device._id})`)) ?? false;
 
                     } catch (error: any) {
                         adapter.log.error(`${logPrefix} error: ${error}, stack: ${error.stack}`);
                     }
+
+                    return false;
                 },
             },
             group_type: {

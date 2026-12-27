@@ -52,7 +52,8 @@ data, and the settings may leave states or clients out:
 - lan.<id>.enabled (the network), lan.<id>.internet_enabled (internet access of the network), connected_clients.
 - firewall.groups.<id>.name, group_members (JSON array of addresses or ports; writing replaces the members).
 - info.connection (connected to the controller), info.version, info.upgradable.
-A write that the controller refuses only appears in the log of the adapter; read the state again to check.
+A write that the controller refuses is logged as error and the state gets its last confirmed value back with ack true;
+read the state again to check.
 
 How to talk to the user:
 - Name clients and devices by their name, not by MAC or id; find the MAC with clientList / deviceList.
