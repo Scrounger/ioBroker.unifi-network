@@ -26,6 +26,7 @@ env:
     ADAPTER: unifi-network
     UPSTREAM: ioBroker/ioBroker.repositories
     FORK: ${{ github.repository_owner }}/ioBroker.repositories
+    WAITING_LABEL: waiting-for-approval
 
 jobs:
     create-pr:
@@ -144,6 +145,17 @@ jobs:
                   PR_URL: ${{ steps.pr.outputs.url }}
               run: |
                   gh issue comment "$ISSUE_URL" --body "Pull request for the stable repository: $PR_URL"
+
+            # ioBroker-Bot closes the issue itself as soon as the stable version is updated
+            - name: Mark the issue as waiting for approval
+              env:
+                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  ISSUE_URL: ${{ github.event.issue.html_url }}
+                  REPOSITORY: ${{ github.repository }}
+              run: |
+                  gh label create "$WAITING_LABEL" --repo "$REPOSITORY" --force --color FBCA04 \
+                    --description "Pull request for the stable repository is waiting for approval"
+                  gh issue edit "$ISSUE_URL" --add-label "$WAITING_LABEL" --remove-label stable-ok
 
             # Without the label, the owner can add it again to retry
             - name: Report the failure in the issue
