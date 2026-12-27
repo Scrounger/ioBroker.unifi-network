@@ -104,7 +104,13 @@ jobs:
               run: |
                   result=$(gh api "repos/$REPOSITORY/actions/workflows/test-and-release.yml/runs?branch=v$VERSION&event=push&per_page=1" \
                     --jq '.workflow_runs[0] // empty | "\(.conclusion // .status) ([run #\(.run_number)](\(.html_url)))"')
-                  echo "result=${result:-no run found}" >> "$GITHUB_OUTPUT"
+                  result="${result:-no run found}"
+                  if [[ "$result" == success* ]]; then
+                    icon="✅"
+                  else
+                    icon="⚠️"
+                  fi
+                  echo "result=$icon **Test result of the version to be released (v$VERSION): $result**" >> "$GITHUB_OUTPUT"
 
             - name: Create the pull request
               id: pr
@@ -128,11 +134,18 @@ jobs:
 
                   url=$(gh api "repos/$UPSTREAM/pulls?state=open&head=$OWNER:$branch" --jq '.[0].html_url // empty')
                   if [[ -z "$url" ]]; then
+                    body="Please update my adapter ioBroker.$ADAPTER to version $VERSION.
+
+                  $TEST_RESULT
+
+                  **Note / suggestion for improvement:** The automated checker reports an error (E3031) if the latest test run of the \`main\` branch failed. For a stable update this is not quite the right reference, because \`main\` may already contain newer changes that are not part of v$VERSION. It would be great if the test run of the version tag were decisive here. Thank you for your work!
+
+                  Requested in $ISSUE_URL"
                     url=$(gh api "repos/$UPSTREAM/pulls" \
                       -f title="Update $ADAPTER to $VERSION" \
                       -f head="$OWNER:$branch" \
                       -f base=master \
-                      -f body="Please update my adapter ioBroker.$ADAPTER to version $VERSION."$'\n\n'"Test and release workflow for tag v$VERSION: $TEST_RESULT"$'\n\n'"Requested in $ISSUE_URL" \
+                      -f body="$body" \
                       -F maintainer_can_modify=true \
                       --jq .html_url)
                   fi
