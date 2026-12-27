@@ -21,12 +21,12 @@ export namespace wlan {
                 name: 'WLAN enabled',
                 read: true,
                 write: true,
-                async writeVal(val: boolean, id: string, device: NetworkWlanConfig, adapter: ioBroker.myAdapter): Promise<void> {
+                async writeVal(val: boolean, id: string, device: NetworkWlanConfig, adapter: ioBroker.myAdapter): Promise<boolean> {
                     const logPrefix = `[tree.wlan.enable]`;
 
                     const result = await adapter.ufn?.sendData(`${adapter.ufn.getApiEndpoint(ApiEndpoints.wlanConfig)}/${device._id?.trim()}`, { enabled: val }, 'PUT');
 
-                    await adapter.ufn?.checkCommandSuccessful(result, logPrefix, `wlan ${val ? 'enabled' : 'disabled'} - '${device.name}' (id: ${device._id})`);
+                    return (await adapter.ufn?.checkCommandSuccessful(result, logPrefix, `wlan ${val ? 'enabled' : 'disabled'} - '${device.name}' (id: ${device._id})`)) ?? false;
                 }
             },
             is_guest: {

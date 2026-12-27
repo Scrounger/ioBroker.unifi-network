@@ -153,6 +153,18 @@ describe('adapter config', () => {
             expect(missing).to.deep.equal([]);
         });
 
+        it('blendet Felder nur \u00fcber die Schalter des eigenen Tabs aus', () => {
+            const wrong: string[] = [];
+            for (const tab of ['devices', 'firewall', 'lan', 'wlan']) {
+                for (const match of readText(`admin/${tab}.jsonConfig.json`).matchAll(/"hidden": "!data\.(\w+)"/g)) {
+                    if (!match[1].startsWith(tab)) {
+                        wrong.push(`${tab}: ${match[1]}`);
+                    }
+                }
+            }
+            expect(wrong).to.deep.equal([]);
+        });
+
         it('liegt jeder Default innerhalb von min/max des Eingabefeldes', () => {
             const outOfRange = controls
                 .filter(({ node }) => node.type === 'number')

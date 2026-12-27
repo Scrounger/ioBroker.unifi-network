@@ -392,7 +392,7 @@ describe('main connection and lifecycle', () => {
             const clearConnectionTimeouts = spyOn(ufn, 'clearConnectionTimeouts');
             const ctx = createContext({ ufn, aliveTimeout: 'alive', pingTimeout: 'ping', apiPollingTimeout: 'api' });
             const clear = spyOn(ctx.instance, 'clearTimeout');
-            const removeListener = spyOn(ctx.instance, 'removeListener');
+            const removeListener = spyOn(ufn, 'removeListener');
             let callbacks = 0;
 
             await ctx.instance.onUnload(() => {
@@ -401,7 +401,7 @@ describe('main connection and lifecycle', () => {
 
             expect(clear.calls.map(call => call[0])).to.include.members(['alive', 'ping', 'api']);
             expect(clearConnectionTimeouts.calls).to.have.length(1);
-            expect(removeListener.calls).to.have.length(2);
+            expect(removeListener.calls.map(call => call[0])).to.deep.equal(['message', 'pong']);
             expect(logout.calls).to.have.length(1);
             expect(ctx.stub.states.get('info.connection')).to.equal(false);
             expect(callbacks).to.equal(1);

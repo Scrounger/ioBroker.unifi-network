@@ -144,6 +144,7 @@ export function createMainInstance(stub: AdapterStub, iob: myIob, fields: Record
             isConnected: true,
             connectionRetries: 0,
             lastSessionCheck: 0,
+            confirmedValues: new Map<string, unknown>(),
             eventsToIgnore: ignoredWebSocketMessages,
             statesUsingValAsLastChanged: ['rundate'],
             controllerVersion: '10.6.109',
@@ -174,6 +175,7 @@ export function createMainContext(config: Record<string, unknown> = {}, fields: 
 export function createFakeUfn(overrides: Record<string, unknown> = {}): MainInstance {
     return {
         on: (): void => undefined,
+        removeListener: (): void => undefined,
         login: (): Promise<boolean> => Promise.resolve(true),
         launchEventsWs: (): Promise<boolean> => Promise.resolve(true),
         getControllerVersion: (): Promise<string> => Promise.resolve('10.6.109'),

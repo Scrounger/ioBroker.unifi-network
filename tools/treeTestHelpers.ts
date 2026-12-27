@@ -27,6 +27,8 @@ export interface TreeTestContext {
 export interface TreeTestOptions {
     /** Lets every `sendData` call reject, to test the error handling. */
     sendFails?: boolean;
+    /** Lets the controller reject every command. */
+    commandRejected?: boolean;
     /** Models that `getDeviceModels_V2` returns. */
     deviceModels?: unknown[];
 }
@@ -49,7 +51,7 @@ export function createTreeContext(config: Record<string, unknown> = {}, options:
             sent.push({ cmd, payload, method });
             return options.sendFails ? Promise.reject(new Error('sendData failed')) : Promise.resolve({ statusCode: 200 });
         },
-        checkCommandSuccessful: (): Promise<void> => Promise.resolve(),
+        checkCommandSuccessful: (): Promise<boolean> => Promise.resolve(!options.commandRejected),
         getDeviceModels_V2: (): Promise<unknown[]> => Promise.resolve(options.deviceModels ?? []),
     };
 

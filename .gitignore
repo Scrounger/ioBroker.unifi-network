@@ -2,6 +2,12 @@
 .*/
 !.vscode/
 !.github/
+!.claude/
+
+# Claude Code: only share rules and skills, settings stay local
+.claude/*
+!.claude/rules/
+!.claude/skills/
 
 *.code-workspace
 node_modules
@@ -36,3 +42,6 @@ build/live/
 
 # test coverage reports (npm run test:coverage)
 coverage/
+
+# Claude Code (local, personal settings)
+.claude/settings.local.json

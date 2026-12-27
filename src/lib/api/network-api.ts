@@ -1453,16 +1453,29 @@ export class NetworkApi extends EventEmitter {
         return `${this.controllerUrl}${endpointPrefix}${endpointSuffix}`
     }
 
-    public async checkCommandSuccessful(result: Nullable<Dispatcher.ResponseData<unknown>> | undefined, logPrefix: string, message: string, id: string | undefined = undefined): Promise<void> {
+    /**
+     * Logs the result of a command and confirms the state if an id is given
+     *
+     * @param result response of the controller
+     * @param logPrefix prefix for the log messages
+     * @param message description of the command
+     * @param id optional: state that is confirmed with ack = true if the command was successful
+     * @returns true if the controller accepted the command
+     */
+    public async checkCommandSuccessful(result: Nullable<Dispatcher.ResponseData<unknown>> | undefined, logPrefix: string, message: string, id: string | undefined = undefined): Promise<boolean> {
         if (result && this.responseOk(result.statusCode)) {
             if (id) {
                 await this.adapter.setState(id, { ack: true });
             }
 
             this.log.info(`${logPrefix} command successfully sent: ${message}`);
-        } else {
-            this.log.error(`${logPrefix} command failed: ${message} (status code: ${result?.statusCode ?? 'no response'})`);
+
+            return true;
         }
+
+        this.log.error(`${logPrefix} command failed: ${message} (status code: ${result?.statusCode ?? 'no response'})`);
+
+        return false;
     }
 
     public async launchEventsWs(): Promise<boolean> {

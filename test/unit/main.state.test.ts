@@ -201,6 +201,102 @@ describe('onStateChange', () => {
         });
     });
 
+    describe('abgelehnte Befehle', () => {
+        const ID = `${NS}.wlan.w1.enabled`;
+
+        /**
+         * Creates a context with one WLAN whose `enabled` state has the given write function.
+         *
+         * @param write result of the write function
+         */
+        function createWlanContext(write: () => Promise<unknown>): { ctx: MainContext; writes: Spy } {
+            const ctx = createMainContext();
+            ctx.instance.cache.wlan = { w1: { name: 'Main' } };
+            ctx.instance.myIob.statesWithWriteFunction['wlan.enabled'] = write;
+            return { ctx, writes: spyOn(ctx.instance, 'setState') };
+        }
+
+        it('schreibt den zuletzt bestätigten Wert mit ack = true zurück', async () => {
+            const { ctx, writes } = createWlanContext(() => Promise.resolve(false));
+
+            await ctx.instance.onStateChange(ID, state(true, true));
+            await ctx.instance.onStateChange(ID, state(false, false, EXTERNAL_FROM));
+
+            expect(writes.calls).to.deep.equal([[ID, { val: true, ack: true }]]);
+        });
+
+        it('stellt auch die Werte false und null wieder her', async () => {
+            for (const val of [false, null]) {
+                const { ctx, writes } = createWlanContext(() => Promise.resolve(false));
+
+                await ctx.instance.onStateChange(ID, state(val, true));
+                await ctx.instance.onStateChange(ID, state(true, false, EXTERNAL_FROM));
+
+                expect(writes.calls).to.deep.equal([[ID, { val, ack: true }]]);
+            }
+        });
+
+        it('stellt den Wert auch her, wenn die Schreibfunktion wirft, und meldet den Fehler', async () => {
+            const { ctx, writes } = createWlanContext(() => Promise.reject(new Error('kaputt')));
+
+            await ctx.instance.onStateChange(ID, state(true, true));
+            await ctx.instance.onStateChange(ID, state(false, false, EXTERNAL_FROM));
+
+            expect(writes.calls).to.deep.equal([[ID, { val: true, ack: true }]]);
+            expect(ctx.stub.errors.some(message => message.includes('kaputt'))).to.equal(true);
+        });
+
+        it('lässt den State unverändert, wenn der Befehl angenommen wurde', async () => {
+            for (const result of [true, undefined]) {
+                const { ctx, writes } = createWlanContext(() => Promise.resolve(result));
+
+                await ctx.instance.onStateChange(ID, state(true, true));
+                await ctx.instance.onStateChange(ID, state(false, false, EXTERNAL_FROM));
+
+                expect(writes.calls).to.have.length(0);
+            }
+        });
+
+        it('schreibt nichts, wenn kein bestätigter Wert bekannt ist', async () => {
+            const { ctx, writes } = createWlanContext(() => Promise.resolve(false));
+
+            await ctx.instance.onStateChange(ID, state(false, false, EXTERNAL_FROM));
+
+            expect(writes.calls).to.have.length(0);
+            expect(ctx.stub.errors).to.deep.equal([]);
+        });
+
+        it('vergisst den Wert eines gelöschten States', async () => {
+            const { ctx, writes } = createWlanContext(() => Promise.resolve(false));
+
+            await ctx.instance.onStateChange(ID, state(true, true));
+            await ctx.instance.onStateChange(ID, null);
+            await ctx.instance.onStateChange(ID, state(false, false, EXTERNAL_FROM));
+
+            expect(writes.calls).to.have.length(0);
+        });
+
+        it('lädt beim Verbinden nur bestätigte Werte und behält neuere', async () => {
+            const { ctx } = createWlanContext(() => Promise.resolve(false));
+            const patterns: string[] = [];
+            ctx.instance.getStatesAsync = (pattern: string): Promise<unknown> => {
+                patterns.push(pattern);
+                return Promise.resolve({
+                    [ID]: state(true, true),
+                    [`${NS}.wlan.w2.enabled`]: state(true, true),
+                    [`${NS}.wlan.w3.enabled`]: state(true, false, EXTERNAL_FROM),
+                    [`${NS}.wlan.w4.enabled`]: null,
+                });
+            };
+            await ctx.instance.onStateChange(ID, state(false, true));
+
+            await ctx.instance.loadConfirmedValues();
+
+            expect(patterns).to.deep.equal([`${NS}.*.enabled`]);
+            expect([...ctx.instance.confirmedValues]).to.deep.equal([[ID, false], [`${NS}.wlan.w2.enabled`, true]]);
+        });
+    });
+
     it('verarbeitet gelöschte States ohne Änderungen', async () => {
         const ctx = createMainContext();
         const wlanCount = spyOn(ctx.instance, 'updateWlanConnectedClients');

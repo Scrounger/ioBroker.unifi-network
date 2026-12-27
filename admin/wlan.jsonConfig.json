@@ -29,14 +29,14 @@
             "newLine": true,
             "type": "header",
             "text": "WLAN Blacklist / Whitelist",
-            "hidden": "!data.lanConfigEnabled",
+            "hidden": "!data.wlanConfigEnabled",
             "size": 2
         },
         "wlanIsWhiteList": {
             "newLine": true,
             "type": "checkbox",
             "label": "${data.wlanIsWhiteList ? 'use as whitelist' : 'use as blacklist'}",
-            "hidden": "!data.lanConfigEnabled",
+            "hidden": "!data.wlanConfigEnabled",
             "xl": 2,
             "lg": 2,
             "md": 2,
@@ -79,14 +79,14 @@
             "newLine": true,
             "type": "header",
             "text": "Datapoints Blacklist / Whitelist",
-            "hidden": "!data.lanConfigEnabled",
+            "hidden": "!data.wlanConfigEnabled",
             "size": 2
         },
         "wlanStatesIsWhiteList": {
             "newLine": true,
             "type": "checkbox",
             "label": "${data.wlanStatesIsWhiteList ? 'use as whitelist' : 'use as blacklist'}",
-            "hidden": "!data.lanConfigEnabled",
+            "hidden": "!data.wlanConfigEnabled",
             "xl": 2,
             "lg": 2,
             "md": 2,
