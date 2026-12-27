@@ -142,6 +142,13 @@ export var client;
                 readVal(val, adapter, device, channel, id) {
                     const diff = dayjs().diff(val * 1000, 'second');
                     if (device.type !== 'VPN') {
+                        // The controller re-emits disconnected WLAN clients as eagerly discovered records:
+                        // last_seen is refreshed, but ap_mac and essid are missing. Such records must not
+                        // overwrite the event-driven isOnline state with true. Keep the cached state instead.
+                        const isWireless = device.is_wired === false || device.type === 'WIRELESS';
+                        if (isWireless && !device.ap_mac && !device.essid) {
+                            return adapter.cache?.isOnline?.[device.mac]?.val === true;
+                        }
                         return diff <= adapter.config.clientOfflineTimeout;
                     }
                     else {

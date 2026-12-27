@@ -7,8 +7,11 @@ import { API_BASE, createTreeContext, getDefinition, type TreeTestContext } from
 /** Kabelgebundener Client mit gesetztem Typ. */
 const WIRED_CLIENT = { type: 'WIRED', is_wired: true };
 
-/** WLAN-Client mit gesetztem Typ. */
-const WIRELESS_CLIENT = { type: 'WIRELESS', is_wired: false };
+/** WLAN-Client mit gesetztem Typ und AP-Zuordnung. */
+const WIRELESS_CLIENT = { type: 'WIRELESS', is_wired: false, ap_mac: 'AA:BB:CC:DD:EE:10', essid: 'TestWLAN' };
+
+/** Getrennter WLAN-Client als eagerly-discovered-Datensatz ohne AP-Zuordnung. */
+const EAGER_WIRELESS_CLIENT = { type: 'WIRELESS', is_wired: false, mac: 'AA:BB:CC:DD:EE:11' };
 
 /** VPN-Client. */
 const VPN_CLIENT = { type: 'VPN' };
@@ -149,6 +152,23 @@ describe('client tree', () => {
 
         it('ist ein Client offline, wenn er länger als der Offline-Timeout nicht gesehen wurde', () => {
             expect(def('isOnline').readVal(nowSeconds() - 1000, ctx.stub.adapter, WIRELESS_CLIENT, WIRELESS_CLIENT, 'clients.isOnline')).to.equal(false);
+        });
+
+        it('übernimmt bei einem aktiven WLAN-Client mit AP-Zuordnung last_seen', () => {
+            expect(def('isOnline').readVal(nowSeconds(), ctx.stub.adapter, WIRELESS_CLIENT, WIRELESS_CLIENT, 'clients.isOnline')).to.equal(true);
+            expect(def('isOnline').readVal(nowSeconds() - 1000, ctx.stub.adapter, WIRELESS_CLIENT, WIRELESS_CLIENT, 'clients.isOnline')).to.equal(false);
+        });
+
+        it('überschreibt den gecachten Status nicht mit eagerly_discovered-Datensätzen ohne ap_mac/essid', () => {
+            ctx.stub.cache.isOnline[EAGER_WIRELESS_CLIENT.mac] = { val: false };
+            expect(def('isOnline').readVal(nowSeconds(), ctx.stub.adapter, EAGER_WIRELESS_CLIENT, EAGER_WIRELESS_CLIENT, 'clients.isOnline')).to.equal(false);
+
+            ctx.stub.cache.isOnline[EAGER_WIRELESS_CLIENT.mac] = { val: true };
+            expect(def('isOnline').readVal(nowSeconds() - 1000, ctx.stub.adapter, EAGER_WIRELESS_CLIENT, EAGER_WIRELESS_CLIENT, 'clients.isOnline')).to.equal(true);
+        });
+
+        it('liefert ohne AP-Zuordnung und ohne Cache-Eintrag offline', () => {
+            expect(def('isOnline').readVal(nowSeconds(), ctx.stub.adapter, EAGER_WIRELESS_CLIENT, EAGER_WIRELESS_CLIENT, 'clients.isOnline')).to.equal(false);
         });
 
         it('übernimmt bei einem VPN-Client den Status, wenn er gesetzt ist', () => {

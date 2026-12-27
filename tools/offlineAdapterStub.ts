@@ -75,11 +75,22 @@ export function createAdapterStub(config: Record<string, unknown> = {}): Adapter
         },
     };
 
+    const cache: myCache = {
+        devices: {},
+        clients: {},
+        vpn: {},
+        wlan: {},
+        lan: {},
+        isOnline: {},
+        firewall: { groups: {} },
+    };
+
     const adapter = {
         config: { ...DEFAULT_CONFIG, ...config },
         namespace: 'unifi-network.0',
         name: 'unifi-network',
         log,
+        cache,
         objectExists: (id: string): Promise<boolean> => Promise.resolve(objects.has(id)),
         setState: (id: string, state: unknown): Promise<void> => {
             write(id, state);
@@ -124,15 +135,7 @@ export function createAdapterStub(config: Record<string, unknown> = {}): Adapter
 
     return {
         adapter: adapter as unknown as ioBroker.myAdapter,
-        cache: {
-            devices: {},
-            clients: {},
-            vpn: {},
-            wlan: {},
-            lan: {},
-            isOnline: {},
-            firewall: { groups: {} },
-        },
+        cache,
         objects,
         states,
         warnings,
