@@ -36,3 +36,6 @@ build/live/
 
 # test coverage reports (npm run test:coverage)
 coverage/
+
+# Claude Code (local, personal settings)
+.claude/settings.local.json
