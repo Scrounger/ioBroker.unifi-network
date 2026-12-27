@@ -40,6 +40,7 @@ jobs:
         timeout-minutes: 30
 
         permissions:
+            actions: read
             contents: read
             issues: write
 
@@ -92,6 +93,18 @@ jobs:
                   fi
                   git diff
 
+            # Informational only: the real result is reported in the pull request, whatever it is
+            - name: Look up the test run of the version
+              id: tests
+              env:
+                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  REPOSITORY: ${{ github.repository }}
+                  VERSION: ${{ steps.version.outputs.version }}
+              run: |
+                  result=$(gh api "repos/$REPOSITORY/actions/workflows/test-and-release.yml/runs?branch=v$VERSION&event=push&per_page=1" \
+                    --jq '.workflow_runs[0] // empty | "\(.conclusion // .status) ([run #\(.run_number)](\(.html_url)))"')
+                  echo "result=${result:-no run found}" >> "$GITHUB_OUTPUT"
+
             - name: Create the pull request
               id: pr
               working-directory: repositories
@@ -101,6 +114,7 @@ jobs:
                   OWNER: ${{ github.repository_owner }}
                   OWNER_ID: ${{ github.repository_owner_id }}
                   ISSUE_URL: ${{ github.event.issue.html_url }}
+                  TEST_RESULT: ${{ steps.tests.outputs.result }}
               run: |
                   branch="$ADAPTER-stable-$VERSION"
 
@@ -117,7 +131,7 @@ jobs:
                       -f title="Update $ADAPTER to $VERSION" \
                       -f head="$OWNER:$branch" \
                       -f base=master \
-                      -f body="Please update my adapter ioBroker.$ADAPTER to version $VERSION."$'\n\n'"Requested in $ISSUE_URL" \
+                      -f body="Please update my adapter ioBroker.$ADAPTER to version $VERSION."$'\n\n'"Test and release workflow for tag v$VERSION: $TEST_RESULT"$'\n\n'"Requested in $ISSUE_URL" \
                       -F maintainer_can_modify=true \
                       --jq .html_url)
                   fi
