@@ -1,58 +1,96 @@
 import _ from "lodash";
 import type { NetworkApi } from "./api/network-api.js";
+import { API_TIMEOUT } from "./api/network-settings.js";
 import type { JsonConfigAutocompleteSendTo } from "./myTypes.js";
 import * as tree from './tree/index.js';
 
-let deviceList: JsonConfigAutocompleteSendTo[] | undefined = undefined;
+/** A pending request is shared this long: the first try and the retry of `retrievData`. */
+const SHARE_PENDING_TIMEOUT = 2 * API_TIMEOUT;
+
+interface ControllerList {
+    request: Promise<JsonConfigAutocompleteSendTo[]>;
+    startedAt: number;
+    loaded: boolean;
+}
+
+/** Lists read from the controller, by name */
+const controllerLists = new Map<string, ControllerList>();
+
 let deviceStateList: JsonConfigAutocompleteSendTo[] | undefined = undefined;
-
-let clientList: JsonConfigAutocompleteSendTo[] | undefined = undefined;
 let clientStateList: JsonConfigAutocompleteSendTo[] | undefined = undefined;
-
-let wlanList: JsonConfigAutocompleteSendTo[] | undefined = undefined;
 let wlanStateList: JsonConfigAutocompleteSendTo[] | undefined = undefined;
-
-let lanList: JsonConfigAutocompleteSendTo[] | undefined = undefined;
 let lanStateList: JsonConfigAutocompleteSendTo[] | undefined = undefined;
-
-let firewallGroupList: JsonConfigAutocompleteSendTo[] | undefined = undefined;
 let firewallGroupStateList: JsonConfigAutocompleteSendTo[] | undefined = undefined;
 
 /**
  * Clears all cached lists, so the next request is built again. Only meant for tests.
  */
 export function resetListCachesForTests(): void {
-    deviceList = undefined;
+    controllerLists.clear();
     deviceStateList = undefined;
-    clientList = undefined;
     clientStateList = undefined;
-    wlanList = undefined;
     wlanStateList = undefined;
-    lanList = undefined;
     lanStateList = undefined;
-    firewallGroupList = undefined;
     firewallGroupStateList = undefined;
+}
+
+/**
+ * Returns a list of the controller sorted by label. The admin sends one message per table row at the same time, so all
+ * of them wait for the same request. A list without data is not kept, the next message asks again. The same applies to
+ * a request that hangs, e.g. because the controller stops in the middle of its answer.
+ *
+ * @param key  key of the list in the cache
+ * @param load reads the list from the controller, `undefined` if there is no data
+ */
+function getControllerList(key: string, load: () => Promise<JsonConfigAutocompleteSendTo[] | undefined>): Promise<JsonConfigAutocompleteSendTo[]> {
+    const cached = controllerLists.get(key);
+
+    if (cached && (cached.loaded || Date.now() - cached.startedAt < SHARE_PENDING_TIMEOUT)) {
+        return cached.request;
+    }
+
+    const entry: ControllerList = {
+        startedAt: Date.now(),
+        loaded: false,
+        request: load()
+            .then(list => {
+                entry.loaded = list !== undefined;
+
+                return _.orderBy(list ?? [], ['label'], ['asc']);
+            })
+            .finally(() => {
+                if (!entry.loaded && controllerLists.get(key) === entry) {
+                    controllerLists.delete(key);
+                }
+            }),
+    };
+
+    controllerLists.set(key, entry);
+
+    return entry.request;
 }
 
 export const messageHandler = {
     device: {
         async list(message: ioBroker.Message, adapter: ioBroker.Adapter, ufn: NetworkApi | undefined): Promise<void> {
-            if (deviceList === undefined) {
+            const deviceList = await getControllerList('deviceList', async () => {
                 const data = (await ufn?.getDevices_V2())?.network_devices;
 
-                deviceList = [];
-
-                if (data && data !== null) {
-                    for (const device of data) {
-                        deviceList.push({
-                            label: `${device.name} (${device.mac})`,
-                            value: device.mac,
-                        });
-                    }
+                if (!data) {
+                    return undefined;
                 }
 
-                deviceList = _.orderBy(deviceList, ['label'], ['asc']);
-            }
+                const list: JsonConfigAutocompleteSendTo[] = [];
+
+                for (const device of data) {
+                    list.push({
+                        label: `${device.name} (${device.mac})`,
+                        value: device.mac,
+                    });
+                }
+
+                return list;
+            });
 
             if (message.callback) {
                 adapter.sendTo(message.from, message.command, deviceList, message.callback);
@@ -91,24 +129,26 @@ export const messageHandler = {
     },
     client: {
         async list(message: ioBroker.Message, adapter: ioBroker.Adapter, ufn: NetworkApi | undefined): Promise<void> {
-            if (clientList === undefined) {
+            const clientList = await getControllerList('clientList', async () => {
                 const data = await ufn?.getClients();
 
-                clientList = [];
-
-                if (data && data !== null) {
-                    for (const client of data) {
-                        const name = client.unifi_device_info_from_ucore?.name || client.display_name || client.name || client.hostname;
-
-                        clientList.push({
-                            label: `${name} (${client.mac})`,
-                            value: client.mac,
-                        });
-                    }
+                if (!data) {
+                    return undefined;
                 }
 
-                clientList = _.orderBy(clientList, ['label'], ['asc']);
-            }
+                const list: JsonConfigAutocompleteSendTo[] = [];
+
+                for (const client of data) {
+                    const name = client.unifi_device_info_from_ucore?.name || client.display_name || client.name || client.hostname;
+
+                    list.push({
+                        label: `${name} (${client.mac})`,
+                        value: client.mac,
+                    });
+                }
+
+                return list;
+            });
 
             if (message.callback) {
                 adapter.sendTo(message.from, message.command, clientList, message.callback);
@@ -147,22 +187,24 @@ export const messageHandler = {
     },
     wlan: {
         async list(message: ioBroker.Message, adapter: ioBroker.Adapter, ufn: NetworkApi | undefined): Promise<void> {
-            if (wlanList === undefined) {
+            const wlanList = await getControllerList('wlanList', async () => {
                 const data = await ufn?.getWlanConfig_V2();
 
-                wlanList = [];
-
-                if (data && data !== null) {
-                    for (const wlan of data) {
-                        wlanList.push({
-                            label: wlan.configuration.name,
-                            value: wlan.configuration._id as string
-                        });
-                    }
+                if (!data) {
+                    return undefined;
                 }
 
-                wlanList = _.orderBy(wlanList, ['label'], ['asc']);
-            }
+                const list: JsonConfigAutocompleteSendTo[] = [];
+
+                for (const wlan of data) {
+                    list.push({
+                        label: wlan.configuration.name,
+                        value: wlan.configuration._id as string
+                    });
+                }
+
+                return list;
+            });
 
             if (message.callback) {
                 adapter.sendTo(message.from, message.command, wlanList, message.callback);
@@ -201,22 +243,24 @@ export const messageHandler = {
     },
     lan: {
         async list(message: ioBroker.Message, adapter: ioBroker.Adapter, ufn: NetworkApi | undefined): Promise<void> {
-            if (lanList === undefined) {
+            const lanList = await getControllerList('lanList', async () => {
                 const data = await ufn?.getLanConfig_V2();
 
-                lanList = [];
-
-                if (data && data !== null) {
-                    for (const lan of data) {
-                        lanList.push({
-                            label: `${lan.configuration.name}${lan.configuration.vlan ? ` (VLAN: ${lan.configuration.vlan})` : ''}`,
-                            value: lan.configuration._id as string
-                        });
-                    }
+                if (!data) {
+                    return undefined;
                 }
 
-                lanList = _.orderBy(lanList, ['label'], ['asc']);
-            }
+                const list: JsonConfigAutocompleteSendTo[] = [];
+
+                for (const lan of data) {
+                    list.push({
+                        label: `${lan.configuration.name}${lan.configuration.vlan ? ` (VLAN: ${lan.configuration.vlan})` : ''}`,
+                        value: lan.configuration._id as string
+                    });
+                }
+
+                return list;
+            });
 
             if (message.callback) {
                 adapter.sendTo(message.from, message.command, lanList, message.callback);
@@ -256,22 +300,24 @@ export const messageHandler = {
     firewall: {
         group: {
             async list(message: ioBroker.Message, adapter: ioBroker.Adapter, ufn: NetworkApi | undefined): Promise<void> {
-                if (firewallGroupList === undefined) {
+                const firewallGroupList = await getControllerList('firewallGroupList', async () => {
                     const data = await ufn?.getFirewallGroup();
 
-                    firewallGroupList = [];
-
-                    if (data && data !== null) {
-                        for (const firewallGroup of data) {
-                            firewallGroupList.push({
-                                label: `${firewallGroup.name}`,
-                                value: firewallGroup._id
-                            });
-                        }
+                    if (!data) {
+                        return undefined;
                     }
 
-                    firewallGroupList = _.orderBy(firewallGroupList, ['label'], ['asc']);
-                }
+                    const list: JsonConfigAutocompleteSendTo[] = [];
+
+                    for (const firewallGroup of data) {
+                        list.push({
+                            label: `${firewallGroup.name}`,
+                            value: firewallGroup._id
+                        });
+                    }
+
+                    return list;
+                });
 
                 if (message.callback) {
                     adapter.sendTo(message.from, message.command, firewallGroupList, message.callback);
