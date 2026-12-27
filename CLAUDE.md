@@ -41,7 +41,7 @@ If you verified something that the docs miss or get wrong, suggest a contributio
 - `test:live`, `test:all`, `test:coverage` and `record:*` access the real controller. Run them only after asking the user. `record:events -- --destructive` deletes data on the controller.
 - CI tests Node 22, 24 and 26 on Linux, Windows and macOS: write platform-independent code.
 - Before every commit, check that the changelog in `README.md` lists all user-visible changes of the commit under `### **WORK IN PROGRESS**`, and include the README change in the same commit. If the heading is missing (after a release), add it from the placeholder in the comment there. Leave out internal changes (docs, tests, tooling, refactoring).
-- Changelog format: `- (<author>) <change>`. `<author>` is the person who makes the change: take the name from `git config user.name`, do not copy it from older entries. Ask if it is not set. Do not change the names in existing entries.
+- Changelog format: `- (<author>) <change>`. `<author>` is the GitHub nickname (login, without `@`) of the person who made the change, not the real name, e.g. `krobipd`. For merged pull requests take the login of the PR author, for own changes `git config user.name` if it is the GitHub nickname. Do not copy it from older entries. Ask if the nickname is unclear. Do not change the names in existing entries.
 
 ## Architecture
 
