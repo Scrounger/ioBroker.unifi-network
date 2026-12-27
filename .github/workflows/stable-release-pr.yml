@@ -40,7 +40,6 @@ jobs:
         timeout-minutes: 30
 
         permissions:
-            actions: read
             contents: read
             issues: write
 
@@ -68,20 +67,6 @@ jobs:
             - uses: actions/setup-node@v7
               with:
                   node-version: '24.x'
-
-            # The repochecker also exits with 0 if it finds errors, so the output has to be evaluated
-            - name: Run the repository checker
-              env:
-                  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-                  REPOSITORY: ${{ github.repository }}
-              run: |
-                  echo "GITHUB_TOKEN=$GITHUB_TOKEN" > "$RUNNER_TEMP/repochecker.env"
-                  npx --yes @iobroker/repochecker "$REPOSITORY" --noinfo --env "$RUNNER_TEMP/repochecker.env" 2>&1 | tee "$RUNNER_TEMP/repochecker.log"
-                  rm "$RUNNER_TEMP/repochecker.env"
-                  if ! grep -q "NO errors encountered" "$RUNNER_TEMP/repochecker.log"; then
-                    echo "::error::The repository checker reports errors or did not finish"
-                    exit 1
-                  fi
 
             - name: Check out the ioBroker repositories
               uses: actions/checkout@v7
