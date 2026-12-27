@@ -6,7 +6,7 @@
 # Requirements:
 #   - label "stable-ok" in this repository
 #   - fork of ioBroker/ioBroker.repositories in the account of the repository owner
-#   - secret STABLE_PR_TOKEN: classic personal access token with the scopes "public_repo" and "workflow"
+#   - secret IOBROKER_STABLE_PR_TOKEN: classic personal access token with the scopes "public_repo" and "workflow"
 #     ("workflow" is needed because the pushed branch can contain upstream changes of workflow files)
 
 name: Create Stable PR
@@ -47,10 +47,10 @@ jobs:
         steps:
             - name: Check that the token is configured
               env:
-                  STABLE_PR_TOKEN: ${{ secrets.STABLE_PR_TOKEN }}
+                  IOBROKER_STABLE_PR_TOKEN: ${{ secrets.IOBROKER_STABLE_PR_TOKEN }}
               run: |
-                  if [[ -z "$STABLE_PR_TOKEN" ]]; then
-                    echo "::error::Secret STABLE_PR_TOKEN is missing"
+                  if [[ -z "$IOBROKER_STABLE_PR_TOKEN" ]]; then
+                    echo "::error::Secret IOBROKER_STABLE_PR_TOKEN is missing"
                     exit 1
                   fi
 
@@ -111,7 +111,7 @@ jobs:
               id: pr
               working-directory: repositories
               env:
-                  GH_TOKEN: ${{ secrets.STABLE_PR_TOKEN }}
+                  GH_TOKEN: ${{ secrets.IOBROKER_STABLE_PR_TOKEN }}
                   VERSION: ${{ steps.version.outputs.version }}
                   OWNER: ${{ github.repository_owner }}
                   OWNER_ID: ${{ github.repository_owner_id }}
