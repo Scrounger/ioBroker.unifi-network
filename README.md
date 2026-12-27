@@ -98,6 +98,7 @@ Tests against a real controller and recorded fixtures:
     Writes to `test/fixtures/local/<version>/events/{handled,ignored,unknown}/`. Enter at the prompt uses 15 minutes.
 
     - `-- --missing`: only writes files that do not exist yet
+    - `-- --client=<mac>`: records every message of one client with its time of arrival instead, e.g. to analyze a wrong online state. Writes a new file to `test/fixtures/local/client-traces/` on every run, the event fixtures are not changed
     - `-- --dry-run`: only shows which files would be written
     - `-- --no-anonymize`: stores the raw data without anonymization
 

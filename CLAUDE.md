@@ -4,14 +4,14 @@ ioBroker adapter for UniFi Network. Mirrors devices, clients, WLANs, LANs and fi
 
 ## ioBroker docs first (MCP `iobroker-docs`)
 
-ioBroker changes faster than training data. Before every change that touches ioBroker behaviour, ask the MCP server instead of working from memory:
+ioBroker changes faster than training data. Before every change that touches ioBroker behaviour, ask the MCP server (`https://rag.iobroker.net/mcp`) instead of working from memory:
 
-- `search_adapter_development`: adapter API, objects, states and roles, `io-package.json`, jsonConfig, translations, tests, CI, release, rules of the repository checker.
+- `search_adapter_development`: adapter API, templates, objects, states and roles, `io-package.json`, jsonConfig, translations, tests, CI, release, rules of the repository checker.
 - `search_iobroker_docs`: behaviour from the user's point of view (admin, scripts, VIS, error messages).
 
 Ask in English and name the source file in the answer. If the docs contradict your memory, the docs win. If existing code deviates from the docs, report it, do not rebuild it unasked. If the server is not available, say so and look into `node_modules/@iobroker/types` and `node_modules/@iobroker/adapter-core`.
 
-If you verified something that the docs miss or get wrong, suggest a contribution to the user. Call `propose_knowledge` only after the user agreed, because it publishes the content.
+If you verified something that the docs miss or get wrong, suggest a contribution to the user. Call `propose_knowledge` only after the user agreed, because it publishes the content. If the tool is not available, offer a pull request to https://github.com/ioBroker/ai-knowledge instead.
 
 ## Rules
 

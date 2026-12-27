@@ -11,15 +11,21 @@
  * - Existing files are replaced by the next run, `--missing` keeps them.
  * - All documents are anonymized in one call. Nothing is written if a leak of the host, user or password is detected.
  *
- * Usage: npm run record:all [-- --dry-run] [-- --no-anonymize] [-- --missing]
+ * With `--client=<mac>` it records a trace of one client instead: every message of this client with its time of arrival,
+ * written to a new file in `test/fixtures/local/client-traces/` (clientTrace.ts). The event fixtures are not changed.
+ *
+ * Usage: npm run record:all [-- --dry-run] [-- --no-anonymize] [-- --missing] [-- --client=<mac>]
  *   --dry-run        lists the files that would be written, writes nothing
  *   --no-anonymize   writes the data unchanged: no anonymization, no removal of secret entries, no leak check
- *   --missing        writes only files that do not exist yet, existing files are kept
+ *   --missing        writes only files that do not exist yet, existing files are kept (no effect with --client)
+ *   --client=<mac>   records all messages of one client instead of the event fixtures
  * Required: UNIFI_HOST, UNIFI_USER, UNIFI_PASSWORD (see liveSession.ts)
  */
+import path from 'node:path';
 import { createInterface, type Interface } from 'node:readline/promises';
 import { ApiEndpoints } from '../src/lib/api/network-api.js';
 import { createLiveApi, describeMessages, getLiveConfig, type LiveSession } from '../test/tools/liveSession.js';
+import { ClientTraceCollector, parseClientOption, writeClientTrace } from './clientTrace.js';
 import { EventCollector, writeEventFiles } from './eventCapture.js';
 import type { WsMessage } from './eventScenarios.js';
 import { fixtureDir, versionFromSysInfo } from './fixtureVersions.js';
@@ -66,7 +72,7 @@ async function askMinutes(rl: Interface): Promise<number> {
  * @param collector collector that receives all messages
  * @param minutes maximum runtime in minutes
  */
-async function capture(api: LiveSession['api'], rl: Interface, collector: EventCollector, minutes: number): Promise<Stop> {
+async function capture(api: LiveSession['api'], rl: Interface, collector: Pick<EventCollector, 'handle'>, minutes: number): Promise<Stop> {
     let finish!: (reason: Stop) => void;
     const stopped = new Promise<Stop>((resolve: (reason: Stop) => void): void => {
         finish = resolve;
@@ -114,9 +120,11 @@ async function capture(api: LiveSession['api'], rl: Interface, collector: EventC
 }
 
 /**
- * Runs the capture and writes the recorded event files to the handled, ignored and unknown directories.
+ * Runs the capture and writes the recorded event files to the handled, ignored and unknown directories,
+ * or the trace of one client with `--client`.
  */
 async function main(): Promise<number> {
+    const clientMac = parseClientOption(process.argv.slice(2));
     const config = getLiveConfig();
     if (!config) {
         console.error('Missing credentials: UNIFI_HOST, UNIFI_USER and UNIFI_PASSWORD must be set.');
@@ -142,12 +150,14 @@ async function main(): Promise<number> {
 
     const eventsDir = fixtureDir(version, 'events');
     const rl = createInterface({ input: process.stdin, output: process.stdout });
-    const collector = new EventCollector('all', (line: string): void => console.log(line));
+    const log = (line: string): void => console.log(line);
+    const collector = new EventCollector('all', log);
+    const trace = clientMac !== undefined ? new ClientTraceCollector(clientMac, log) : undefined;
 
     let stop: Stop;
     try {
         const minutes = await askMinutes(rl);
-        stop = await capture(api, rl, collector, minutes);
+        stop = await capture(api, rl, trace ?? collector, minutes);
         if (stop === 'timeout') {
             console.log('\nMaximum runtime reached.');
         }
@@ -158,6 +168,19 @@ async function main(): Promise<number> {
 
     if (stop === 'error') {
         return 1;
+    }
+
+    if (trace) {
+        if (trace.count === 0) {
+            console.log('No messages of this client recorded, nothing was written.');
+            return 0;
+        }
+        const target = writeClientTrace(trace.document(version, new Date().toISOString()), secrets, { dryRun: DRY_RUN, noAnonymize: NO_ANONYMIZE });
+        if (target === undefined) {
+            return 1;
+        }
+        console.log(`\n${DRY_RUN ? 'Dry run, nothing written. Would write' : 'Written:'} ${path.relative(process.cwd(), target)} (${trace.count} messages)`);
+        return 0;
     }
 
     const files = collector.files(new Date().toISOString());

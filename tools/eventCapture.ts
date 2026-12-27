@@ -269,6 +269,29 @@ export class EventCollector {
 }
 
 /**
+ * Anonymizes the documents in one call, checks them for leaks and returns them as JSON text.
+ *
+ * @param documents documents to serialize
+ * @param secrets host, user and password of the controller
+ * @param noAnonymize keeps the data unchanged: no anonymization, no removal of secret entries, no leak check
+ * @returns the file contents in the order of `documents`, or `undefined` if a leak was found
+ */
+export function serializeDocuments(documents: Record<string, unknown>[], secrets: string[], noAnonymize: boolean): string[] | undefined {
+    if (noAnonymize) {
+        console.warn('Warning: without anonymization, the data is stored unchanged.');
+    }
+    const prepared = noAnonymize ? documents : anonymize(removeSecretEntries(documents), secrets);
+    const contents = prepared.map((document: Record<string, unknown>): string => `${JSON.stringify({ ...document, anonymized: !noAnonymize }, null, 2)}\n`);
+
+    const leaks = noAnonymize ? [] : [...new Set(contents.flatMap((content: string): string[] => findLeaks(content, secrets)))];
+    if (leaks.length > 0) {
+        console.error(`Aborted, non-anonymized data found (${leaks.length} matches). Nothing was written.`);
+        return undefined;
+    }
+    return contents;
+}
+
+/**
  * Anonymizes the documents in one call, checks them for leaks and writes them to `<eventsDir>/<category>/<name>.json`.
  * Nothing is written if a leak is found.
  *
@@ -279,24 +302,16 @@ export class EventCollector {
  * @returns false if a leak was found, true otherwise
  */
 export function writeEventFiles(eventsDir: string, files: EventFile[], secrets: string[], options: WriteOptions): boolean {
-    const documents = files.map((file: EventFile): Record<string, unknown> => file.document);
-    if (options.noAnonymize) {
-        console.warn('Warning: without anonymization, the data is stored unchanged.');
+    const contents = serializeDocuments(files.map((file: EventFile): Record<string, unknown> => file.document), secrets, options.noAnonymize);
+    if (!contents) {
+        return false;
     }
-    const prepared = options.noAnonymize ? documents : removeSecretEntries(documents);
-    const anonymized = options.noAnonymize ? prepared : anonymize(prepared, secrets);
 
     const entries = files.map((file: EventFile, index: number) => ({
         file,
         target: path.join(eventsDir, EVENT_DIRS[file.category], `${file.name}.json`),
-        content: `${JSON.stringify({ ...anonymized[index], anonymized: !options.noAnonymize }, null, 2)}\n`,
+        content: contents[index],
     }));
-
-    const leaks = options.noAnonymize ? [] : [...new Set(entries.flatMap((entry) => findLeaks(entry.content, secrets)))];
-    if (leaks.length > 0) {
-        console.error(`Aborted, non-anonymized data found (${leaks.length} matches). Nothing was written.`);
-        return false;
-    }
 
     const toWrite = options.missing ? entries.filter((entry) => !existsSync(entry.target)) : entries;
     const kept = entries.length - toWrite.length;
