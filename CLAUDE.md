@@ -53,6 +53,8 @@ If you verified something that the docs miss or get wrong, suggest a contributio
 
 Data flow: on start all areas are loaded via HTTP and the objects are created (`isAdapterStart`). After that the WebSocket delivers changes, which are compared with `this.cache` and written only if they differ. Writes with `ack: false` go through `onStateChange` to the `writeVal` function of the tree definition.
 
+Details are in `.claude/rules/` and load with matching files. Recurring workflows are skills in `.claude/skills/`.
+
 ## myIob.ts is a symlink
 
 Locally, `src/lib/myIob.ts` points to `../shared/myIob.ts` (next to the repository). Several adapters use this file.

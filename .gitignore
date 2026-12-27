@@ -2,6 +2,12 @@
 .*/
 !.vscode/
 !.github/
+!.claude/
+
+# Claude Code: only share rules and skills, settings stay local
+.claude/*
+!.claude/rules/
+!.claude/skills/
 
 *.code-workspace
 node_modules
