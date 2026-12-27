@@ -20,7 +20,7 @@ export var wlan;
                 async writeVal(val, id, device, adapter) {
                     const logPrefix = `[tree.wlan.enable]`;
                     const result = await adapter.ufn?.sendData(`${adapter.ufn.getApiEndpoint(ApiEndpoints.wlanConfig)}/${device._id?.trim()}`, { enabled: val }, 'PUT');
-                    await adapter.ufn?.checkCommandSuccessful(result, logPrefix, `wlan ${val ? 'enabled' : 'disabled'} - '${device.name}' (id: ${device._id})`);
+                    return (await adapter.ufn?.checkCommandSuccessful(result, logPrefix, `wlan ${val ? 'enabled' : 'disabled'} - '${device.name}' (id: ${device._id})`)) ?? false;
                 }
             },
             is_guest: {

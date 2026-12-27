@@ -198,7 +198,7 @@ export var device;
                 async writeVal(val, id, device, adapter) {
                     const logPrefix = `[tree.device.disabled]:`;
                     const result = await adapter.ufn?.sendData(`${adapter.ufn.getApiEndpoint(ApiEndpoints.deviceRest)}/${device._id.trim()}`, { disabled: val }, 'PUT');
-                    await adapter.ufn?.checkCommandSuccessful(result, logPrefix, `${val ? 'disable' : 'enable'} access point '${device.name}' (mac: ${device.mac})`);
+                    return (await adapter.ufn?.checkCommandSuccessful(result, logPrefix, `${val ? 'disable' : 'enable'} access point '${device.name}' (mac: ${device.mac})`)) ?? false;
                 },
             },
             fan_level: {
@@ -285,7 +285,7 @@ export var device;
                 async writeVal(val, id, device, adapter) {
                     const logPrefix = `[tree.device.led_override]:`;
                     const result = await adapter.ufn?.sendData(`${adapter.ufn.getApiEndpoint(ApiEndpoints.deviceRest)}/${device._id.trim()}`, { led_override: val }, 'PUT');
-                    await adapter.ufn?.checkCommandSuccessful(result, logPrefix, `LED override to '${val}' - '${device.name}' (mac: ${device.mac})`);
+                    return (await adapter.ufn?.checkCommandSuccessful(result, logPrefix, `LED override to '${val}' - '${device.name}' (mac: ${device.mac})`)) ?? false;
                 },
             },
             last_seen: {
@@ -365,20 +365,20 @@ export var device;
                             const override = port_overrides.find(x => x.port_idx === port_idx);
                             if (!override) {
                                 adapter.log.error(`${logPrefix} ${device.name} (mac: ${device.mac}) - Port ${port_idx}: enable/disable not possible, no port_overrides entry exists for this port!`);
-                                return;
+                                return false;
                             }
                             if (override.portconf_id) {
                                 // ethernet port profile is configured, enable/disable not possible
                                 adapter.log.error(`${logPrefix} ${device.name} (mac: ${device.mac}) - Port ${port_idx}: switch enable/disable not possible, because 'ethernet port profile' is configured!`);
-                                return;
+                                return false;
                             }
                             if (override.port_security_mac_address?.length) {
                                 adapter.log.error(`${logPrefix} Port ${port_idx} uses MAC address filtering, not changed`);
-                                return;
+                                return false;
                             }
                             override.port_security_enabled = !val;
                             const result = await adapter.ufn?.sendData(`${adapter.ufn.getApiEndpoint(ApiEndpoints.deviceRest)}/${device._id.trim()}`, { port_overrides }, 'PUT');
-                            await adapter.ufn?.checkCommandSuccessful(result, logPrefix, `port ${port_idx} ${val ? 'enable' : 'disable'} - '${device.name}' (mac: ${device.mac})`);
+                            return (await adapter.ufn?.checkCommandSuccessful(result, logPrefix, `port ${port_idx} ${val ? 'enable' : 'disable'} - '${device.name}' (mac: ${device.mac})`)) ?? false;
                         }
                     },
                     is_uplink: {
@@ -409,21 +409,22 @@ export var device;
                                     const override = port_overrides.find(x => x.port_idx === port_idx);
                                     if (!override) {
                                         adapter.log.error(`${logPrefix} ${device.name} (mac: ${device.mac}) - Port ${port_idx}: switch poe not possible, no port_overrides entry exists for this port!`);
-                                        return;
+                                        return false;
                                     }
                                     if (override.portconf_id) {
                                         // ethernet port profile is configured, switch poe not possible
                                         adapter.log.error(`${logPrefix} ${device.name} (mac: ${device.mac}) - Port ${port_idx}: switch poe not possible, because 'ethernet port profile' is configured!`);
-                                        return;
+                                        return false;
                                     }
                                     override.poe_mode = val ? 'auto' : 'off';
                                     const result = await adapter.ufn?.sendData(`${adapter.ufn.getApiEndpoint(ApiEndpoints.deviceRest)}/${device._id.trim()}`, { port_overrides }, 'PUT');
-                                    await adapter.ufn?.checkCommandSuccessful(result, logPrefix, `command sent: switch poe power - '${val ? 'on' : 'off'}' '${device.name}' (mac: ${device.mac}) - Port ${port_idx}`);
+                                    return (await adapter.ufn?.checkCommandSuccessful(result, logPrefix, `command sent: switch poe power - '${val ? 'on' : 'off'}' '${device.name}' (mac: ${device.mac}) - Port ${port_idx}`)) ?? false;
                                 }
                             }
                             catch (error) {
                                 adapter.log.error(`${logPrefix} error: ${error}, stack: ${error.stack}`);
                             }
+                            return false;
                         },
                     },
                     poe_cycle: {
@@ -597,7 +598,7 @@ export var device;
                                         if (txPowerModes) {
                                             txPowerModes[channelNr].tx_power_mode = val;
                                             const result = await adapter.ufn?.sendData(`${adapter.ufn.getApiEndpoint(ApiEndpoints.deviceRest)}/${device._id.trim()}`, { radio_table: txPowerModes }, 'PUT');
-                                            await adapter.ufn?.checkCommandSuccessful(result, logPrefix, `changed power mode to '${val}' of channel '${txPowerModes[channelNr].name}' for access point '${device.name}' (mac: ${device.mac})`);
+                                            return (await adapter.ufn?.checkCommandSuccessful(result, logPrefix, `changed power mode to '${val}' of channel '${txPowerModes[channelNr].name}' for access point '${device.name}' (mac: ${device.mac})`)) ?? false;
                                         }
                                     }
                                     else {
@@ -608,6 +609,7 @@ export var device;
                                     adapter.log.error(`${logPrefix} error: ${error}, stack: ${error.stack}`);
                                 }
                             }
+                            return false;
                         },
                     },
                     // tx_power_max: {

@@ -37,7 +37,7 @@ export var client;
                 async writeVal(val, id, device, adapter) {
                     const logPrefix = `[tree.client.blocked]`;
                     const result = await adapter.ufn?.sendData(`${adapter.ufn.getApiEndpoint(ApiEndpoints.clientCommand)}`, { cmd: val ? 'block-sta' : 'unblock-sta', mac: device.mac.toLowerCase() });
-                    await adapter.ufn?.checkCommandSuccessful(result, logPrefix, `${val ? 'block' : 'unblock'} - '${device.name}' (mac: ${device.mac})`);
+                    return (await adapter.ufn?.checkCommandSuccessful(result, logPrefix, `${val ? 'block' : 'unblock'} - '${device.name}' (mac: ${device.mac})`)) ?? false;
                 },
             },
             channel: {
@@ -220,7 +220,7 @@ export var client;
                 async writeVal(val, id, device, adapter) {
                     const logPrefix = `[tree.client.name]`;
                     const result = await adapter.ufn?.sendData(`${adapter.ufn.getApiEndpoint(ApiEndpoints.clients)}/${device.user_id.trim()}`, { name: val }, 'PUT');
-                    await adapter.ufn?.checkCommandSuccessful(result, logPrefix, `set name - '${device.name}' (mac: ${device.mac}, new name: ${val})`);
+                    return (await adapter.ufn?.checkCommandSuccessful(result, logPrefix, `set name - '${device.name}' (mac: ${device.mac}, new name: ${val})`)) ?? false;
                 }
             },
             network_id: {

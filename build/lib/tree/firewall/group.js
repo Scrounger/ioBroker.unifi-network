@@ -15,11 +15,12 @@ export var group;
                     const logPrefix = `[firewallGroup.name]`;
                     try {
                         const result = await adapter.ufn?.sendData(`${adapter.ufn.getApiEndpoint(ApiEndpoints.firewallGroup)}/${device._id.trim()}`, { name: val }, 'PUT');
-                        await adapter.ufn?.checkCommandSuccessful(result, logPrefix, `firewall group '${device.name}' - 'name' set to '${val}' (id: ${device._id})`);
+                        return (await adapter.ufn?.checkCommandSuccessful(result, logPrefix, `firewall group '${device.name}' - 'name' set to '${val}' (id: ${device._id})`)) ?? false;
                     }
                     catch (error) {
                         adapter.log.error(`${logPrefix} error: ${error}, stack: ${error.stack}`);
                     }
+                    return false;
                 },
             },
             group_members: {
@@ -34,11 +35,12 @@ export var group;
                     try {
                         const memObj = JSON.parse(val);
                         const result = await adapter.ufn?.sendData(`${adapter.ufn.getApiEndpoint(ApiEndpoints.firewallGroup)}/${device._id.trim()}`, { group_members: memObj }, 'PUT');
-                        await adapter.ufn?.checkCommandSuccessful(result, logPrefix, `firewall group '${device.name}' - 'members' set to '${val}' (id: ${device._id})`);
+                        return (await adapter.ufn?.checkCommandSuccessful(result, logPrefix, `firewall group '${device.name}' - 'members' set to '${val}' (id: ${device._id})`)) ?? false;
                     }
                     catch (error) {
                         adapter.log.error(`${logPrefix} error: ${error}, stack: ${error.stack}`);
                     }
+                    return false;
                 },
             },
             group_type: {

@@ -1156,16 +1156,25 @@ export class NetworkApi extends EventEmitter {
         this.log.debug(`getApiEndpoint_V2: ${this.controllerUrl}${endpointPrefix}${endpointSuffix}`);
         return `${this.controllerUrl}${endpointPrefix}${endpointSuffix}`;
     }
+    /**
+     * Logs the result of a command and confirms the state if an id is given
+     *
+     * @param result response of the controller
+     * @param logPrefix prefix for the log messages
+     * @param message description of the command
+     * @param id optional: state that is confirmed with ack = true if the command was successful
+     * @returns true if the controller accepted the command
+     */
     async checkCommandSuccessful(result, logPrefix, message, id = undefined) {
         if (result && this.responseOk(result.statusCode)) {
             if (id) {
                 await this.adapter.setState(id, { ack: true });
             }
             this.log.info(`${logPrefix} command successfully sent: ${message}`);
+            return true;
         }
-        else {
-            this.log.error(`${logPrefix} command failed: ${message} (status code: ${result?.statusCode ?? 'no response'})`);
-        }
+        this.log.error(`${logPrefix} command failed: ${message} (status code: ${result?.statusCode ?? 'no response'})`);
+        return false;
     }
     async launchEventsWs() {
         const logPrefix = `[${this.logPrefix}.launchEventsWs]`;
