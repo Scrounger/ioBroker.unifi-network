@@ -12,9 +12,11 @@ jobs:
         steps:
             - name: Check if issue was created using the owner-issue template
               id: check-template
+              env:
+                  # Never insert the body into the script directly, it is untrusted input
+                  ISSUE_BODY: ${{ github.event.issue.body }}
               run: |
-                  issue_body="${{ github.event.issue.body }}"
-                  if echo "$issue_body" | grep -q "This template is intended for the repository owner only"; then
+                  if echo "$ISSUE_BODY" | grep -q "This template is intended for the repository owner only"; then
                     echo "is-owner-template=true" >> $GITHUB_ENV
                   else
                     echo "is-owner-template=false" >> $GITHUB_ENV
