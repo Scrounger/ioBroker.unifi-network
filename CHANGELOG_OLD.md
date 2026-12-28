@@ -1,4 +1,10 @@
 # Older changes
+## 1.6.1 (2026-11-20)
+
+- (Scrounger) bug fixes found by adapter checker
+- (Scrounger) bug fixes
+- (@GermanBluefox) Added the message "help": a description of all messages for AI agents (e.g. pi-agent), and common.supportedMessages.help
+
 ## 1.6.0 (2026-11-17)
 
 - (Scrounger) enable / disable ports added #150
