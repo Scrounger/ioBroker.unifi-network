@@ -149,7 +149,7 @@ class World {
 
     async event(state: 'Connected' | 'Disconnected', subsystem: 'wlan' | 'lan' = 'wlan'): Promise<void> {
         const key = `EVT_${subsystem === 'wlan' ? 'W' : 'L'}${this.isGuest ? 'G' : 'U'}_${state}`;
-        await this.send('events', { key, [this.isGuest ? 'guest' : 'user']: MAC, subsystem, ssid: 'WLAN', ap_name: 'AP' });
+        await this.send('events', { key, [this.isGuest ? 'guest' : 'user']: MAC, subsystem, ...(subsystem === 'wlan' ? { ssid: 'WLAN', ap: AP, ap_name: 'AP' } : {}) });
     }
 
     /** Offline-Prüfung, die der Adapter alle 30 s ausführt. */
@@ -322,6 +322,85 @@ for (const isGuest of [false, true]) {
                 await world.send('client:sync', world.ghost());
                 expect(world.history).to.deep.equal([true, false]);
                 expect(world.connectedClients).to.equal(0);
+            });
+
+            it('bleibt offline, wenn nach dem Geist ein user:sync kommt', async () => {
+                await leave();
+                await world.wait(41);
+                await world.send('client:sync', world.ghost());
+                await world.wait(5);
+                await world.send('user:sync', { mac: MAC, is_guest: isGuest, name: 'Neuer Name', last_seen: seconds() });
+                expect(world.history).to.deep.equal([true, false]);
+            });
+
+            it('bleibt offline, wenn schon vor dem ersten Geist ein user:sync kommt', async () => {
+                await leave();
+                await world.wait(5);
+                await world.send('user:sync', { mac: MAC, is_guest: isGuest, name: 'Neuer Name', last_seen: seconds(7) });
+                expect(world.history).to.deep.equal([true, false]);
+            });
+
+            it('user:sync ändert während der Entprellzeit nichts, danach bleibt der Client offline', async () => {
+                await leave({ clientRealtimeDisconnectDebounceTime: 15 });
+                await world.wait(5);
+                await world.send('user:sync', { mac: MAC, is_guest: isGuest, name: 'Neuer Name', last_seen: seconds(7) });
+                expect(world.history).to.deep.equal([true]);
+                await world.wait(15);
+                await world.send('user:sync', { mac: MAC, is_guest: isGuest, name: 'Neuer Name 2', last_seen: seconds(22) });
+                expect(world.history).to.deep.equal([true, false]);
+            });
+
+            it('bleibt nach dem Connect-Event bei user:sync online, auch wenn noch kein voller Datensatz kam', async () => {
+                await leave();
+                await world.wait(41);
+                await world.send('client:sync', world.ghost());
+                await world.wait(5);
+                await world.event('Connected');
+                await world.send('user:sync', { mac: MAC, is_guest: isGuest, name: 'Neuer Name', last_seen: seconds() });
+                expect(world.history).to.deep.equal([true, false, true]);
+            });
+
+            it('meldet den Geist im Debug-Log einmal pro Trennung', async () => {
+                const messages: string[] = [];
+                await leave();
+                const log = world.instance.log as unknown as { debug: (message: string) => void };
+                log.debug = (message): void => {
+                    if (message.includes('without access point')) {
+                        messages.push(message);
+                    }
+                };
+                for (let cycle = 1; cycle <= 2; cycle++) {
+                    for (let i = 0; i < 5; i++) {
+                        await world.wait(41);
+                        await world.send('client:sync', world.ghost());
+                        // der Controller schickt das Disconnect-Event teils verspätet noch einmal
+                        await world.event('Disconnected');
+                    }
+                    expect(messages).to.have.length(cycle);
+                    expect(messages.at(-1)).to.include(`${isGuest ? 'guest' : 'client'} 'Handy' (mac: ${MAC})`);
+
+                    await world.wait(41);
+                    await world.send('client:sync', world.connected());
+                    await world.event('Connected');
+                    expect(world.online).to.equal(true);
+                    await world.wait(41);
+                    await world.send('client:sync', world.connected());
+                    await world.event('Disconnected');
+                }
+                expect(messages, 'verbundene Datensätze und Events lösen keine Meldung aus').to.have.length(2);
+            });
+
+            it('meldet LAN-Clients nicht als Geist', async () => {
+                const messages: string[] = [];
+                create();
+                (world.instance.log as unknown as { debug: (message: string) => void }).debug = (message): void => {
+                    messages.push(message);
+                };
+                await world.send('client:sync', world.wired());
+                await world.wait(41);
+                await world.send('client:sync', world.wired());
+                expect(messages.filter((message) => message.includes('without access point'))).to.deep.equal([]);
+                expect(world.online).to.equal(true);
             });
 
             it('schreibt die übrigen Felder des Geists weiterhin', async () => {

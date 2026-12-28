@@ -366,6 +366,19 @@ export const eventHandler = {
                     return;
                 }
 
+                const cachedClient = cache?.clients[mac];
+                if (cachedClient && data.subsystem === 'wlan') {
+                    // a following user:sync derives the online state from the cache, so it needs the current access point
+                    if (connected) {
+                        cachedClient.ap_mac = data.ap;
+                        cachedClient.essid = data.ssid;
+                    } else if (cachedClient.ap_mac || cachedClient.essid) {
+                        // empty instead of deleted: the first record without access point deletes them and is logged (main.ts)
+                        cachedClient.ap_mac = '';
+                        cachedClient.essid = '';
+                    }
+                }
+
                 const id = clientId(mac, isGuest, 'isOnline');
                 const kind = isGuest ? 'guest' : 'client';
                 const clientIp = cache?.clients[mac]?.ip;

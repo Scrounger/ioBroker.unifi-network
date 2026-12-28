@@ -6,7 +6,7 @@ import url from 'node:url';
 import { request } from "undici";
 import { NetworkApi } from './lib/api/network-api.js';
 import { base64 } from './lib/base64.js';
-import { disconnectDebounceList, isLastSeenExpired } from './lib/clientOnline.js';
+import { disconnectDebounceList, isLastSeenExpired, isWirelessWithoutAccessPoint } from './lib/clientOnline.js';
 import { eventHandler } from './lib/eventHandler.js';
 import { COMMANDS, HELP } from './lib/help.js';
 import { messageHandler } from './lib/messageHandler.js';
@@ -816,7 +816,17 @@ export class UnifiNetwork extends utils.Adapter {
                 dataToProcess = this.myIob?.deepDiffBetweenObjects({ ...client, name }, this.cache.clients[client.mac], this, tree.client.getKeys());
             }
             if (!_.isEmpty(dataToProcess)) {
-                this.cache.clients[client.mac] = { ...this.cache.clients[client.mac], ...client };
+                const cachedClient = this.cache.clients[client.mac];
+                this.cache.clients[client.mac] = { ...cachedClient, ...client };
+                if (isWirelessWithoutAccessPoint(client)) {
+                    // the merge keeps the previous access point, with it a following user:sync would count the client as online
+                    delete this.cache.clients[client.mac].ap_mac;
+                    delete this.cache.clients[client.mac].essid;
+                    if (!isAdapterStart && (cachedClient?.ap_mac !== undefined || cachedClient?.essid !== undefined)) {
+                        // only once per disconnect, the controller sends these records continuously. A disconnect event only empties the values
+                        this.log.debug(`${logPrefix} ${type} '${name}' (mac: ${client.mac}) is reported by the controller without access point -> has left the WLAN, does not count as online`);
+                    }
+                }
                 this.cache.clients[client.mac].name = name;
                 this.cache.clients[client.mac].timestamp = dayjs().unix();
                 this.cache.isOnline[client.mac] ??= { val: !isOfflineClients };
