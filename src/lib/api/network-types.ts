@@ -67,6 +67,7 @@ export interface NetworkEventData {
     gw?: string;
     gw_name?: string;
     gw_displayName?: string;
+    hostname?: string;
     iface?: string;
     key: string;
     msg: string;

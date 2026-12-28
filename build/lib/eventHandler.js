@@ -56,6 +56,16 @@ function clientId(mac, isGuest, path = '') {
 function isClientEnabled(adapter, isGuest) {
     return isGuest ? !!adapter.config.guestsEnabled : !!adapter.config.clientsEnabled;
 }
+/**
+ * Checks whether the events of a client are processed: its type is enabled and the blacklist / whitelist allows it.
+ *
+ * @param adapter adapter instance
+ * @param mac MAC address of the client
+ * @param isGuest true for guests
+ */
+function isClientProcessed(adapter, mac, isGuest) {
+    return isClientEnabled(adapter, isGuest) && myHelper.isProcessedByFilter(adapter.config.clientIsWhiteList, adapter.config.clientBlackList, { mac });
+}
 // ---------------------------------------------------------------------------
 // Logging helpers
 // ---------------------------------------------------------------------------
@@ -66,6 +76,16 @@ function isClientEnabled(adapter, isGuest) {
  */
 function clientLogLevel(adapter) {
     return (adapter.config.clientDebugLevel || adapter.log.level);
+}
+/**
+ * Returns the client name for log messages. A client that is new in the network is not in the cache yet.
+ *
+ * @param cache adapter cache
+ * @param mac MAC address of the client
+ * @param data event data
+ */
+function clientLogName(cache, mac, data) {
+    return cache?.clients[mac]?.name || data.hostname || mac;
 }
 /**
  * Checks whether debug messages are written. Used to skip building debug strings with `JSON.stringify` on hot paths.
@@ -313,7 +333,7 @@ export const eventHandler = {
                 }
                 const connected = WebSocketEvent.client.Connected.includes(data.key);
                 const isGuest = !!data.guest;
-                if (!isClientEnabled(adapter, isGuest)) {
+                if (!isClientProcessed(adapter, mac, isGuest)) {
                     return;
                 }
                 const cachedClient = cache?.clients[mac];
@@ -333,7 +353,7 @@ export const eventHandler = {
                 const kind = isGuest ? 'guest' : 'client';
                 const clientIp = cache?.clients[mac]?.ip;
                 const wlanInfo = data.subsystem === 'wlan' ? ` ${connected ? 'to' : 'from'} '${data.ssid}' on '${data.ap_displayName || data.ap_name}'` : '';
-                const logMsg = `${logPrefix} ${kind} '${cache?.clients[mac]?.name}' ${connected ? 'connected' : 'disconnected'} (mac: ${mac}${clientIp ? `, ip: ${clientIp}` : ''})${wlanInfo}`;
+                const logMsg = `${logPrefix} ${kind} '${clientLogName(cache, mac, data)}' ${connected ? 'connected' : 'disconnected'} (mac: ${mac}${clientIp ? `, ip: ${clientIp}` : ''})${wlanInfo}`;
                 const logLevel = clientLogLevel(adapter);
                 const clientWithDebounceTime = adapter.config.clientDebouncingList.find(c => c?.mac?.toLowerCase() === mac.toLowerCase());
                 if (connected || (adapter.config.clientRealtimeDisconnectDebounceTime === 0 && !clientWithDebounceTime)) {
@@ -342,7 +362,7 @@ export const eventHandler = {
                     if (pending) {
                         if (pending.timeout) {
                             adapter.clearTimeout(pending.timeout);
-                            adapter.log.debug(`${logPrefix} ${kind} '${cache?.clients[mac]?.name}' reconnected in the debounce time, timeout cleared`);
+                            adapter.log.debug(`${logPrefix} ${kind} '${clientLogName(cache, mac, data)}' reconnected in the debounce time, timeout cleared`);
                         }
                         delete disconnectDebounceList[mac];
                     }
@@ -372,7 +392,7 @@ export const eventHandler = {
                         }
                     }
                     else {
-                        adapter.log.debug(`${logPrefix} ${kind} '${cache?.clients[mac]?.name}' reconnected in the debounce time, nothing to do`);
+                        adapter.log.debug(`${logPrefix} ${kind} '${clientLogName(cache, mac, data)}' reconnected in the debounce time, nothing to do`);
                     }
                 }, debounceSeconds * 1000);
             }
@@ -389,10 +409,10 @@ export const eventHandler = {
                     adapter.log.warn(`${logPrefix} event 'roam' has no mac or ap information! (data: ${JSON.stringify(data)})`);
                     return;
                 }
-                if (!isClientEnabled(adapter, isGuest)) {
+                if (!isClientProcessed(adapter, mac, isGuest)) {
                     return;
                 }
-                adapter.log.debug(`${logPrefix} ${isGuest ? 'guest' : 'client'} '${cache?.clients[mac]?.name}' (mac: ${mac}, ip: ${cache?.clients[mac]?.ip}) roamed from '${cache?.devices[data.ap_from]?.name}' (mac: ${data.ap_from}) to '${cache?.devices[data.ap_to]?.name}' (mac: ${data.ap_to})`);
+                adapter.log.debug(`${logPrefix} ${isGuest ? 'guest' : 'client'} '${clientLogName(cache, mac, data)}' (mac: ${mac}, ip: ${cache?.clients[mac]?.ip}) roamed from '${cache?.devices[data.ap_from]?.name}' (mac: ${data.ap_from}) to '${cache?.devices[data.ap_to]?.name}' (mac: ${data.ap_to})`);
                 const apToName = cache?.devices[data.ap_to]?.name;
                 const idApName = clientId(mac, isGuest, 'uplink_name');
                 if (await adapter.objectExists(idApName)) {
@@ -422,10 +442,10 @@ export const eventHandler = {
                     adapter.log.warn(`${logPrefix} event 'roam radio' has no mac or ap information! (data: ${JSON.stringify(data)})`);
                     return;
                 }
-                if (!isClientEnabled(adapter, isGuest)) {
+                if (!isClientProcessed(adapter, mac, isGuest)) {
                     return;
                 }
-                adapter.log.debug(`${logPrefix} ${isGuest ? 'guest' : 'client'} '${cache?.clients[mac]?.name}' (mac: ${mac}) roamed radio from channel '${data.channel_from}' to '${data.channel_to}' on '${cache?.devices[data.ap]?.name || data.ap_displayName || data.ap_name}' (mac: ${cache?.devices[data.ap]?.mac || data.ap})`);
+                adapter.log.debug(`${logPrefix} ${isGuest ? 'guest' : 'client'} '${clientLogName(cache, mac, data)}' (mac: ${mac}) roamed radio from channel '${data.channel_from}' to '${data.channel_to}' on '${cache?.devices[data.ap]?.name || data.ap_displayName || data.ap_name}' (mac: ${cache?.devices[data.ap]?.mac || data.ap})`);
                 const valChannel = parseInt(data.channel_to);
                 const idChannel = clientId(mac, isGuest, 'channel');
                 if (await adapter.objectExists(idChannel)) {

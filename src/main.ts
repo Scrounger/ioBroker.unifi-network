@@ -14,6 +14,7 @@ import type { NetworkEvent, NetworkEventClient, NetworkEventDevice, NetworkEvent
 import { base64 } from './lib/base64.js';
 import { disconnectDebounceList, isLastSeenExpired, isWirelessWithoutAccessPoint } from './lib/clientOnline.js';
 import { eventHandler } from './lib/eventHandler.js';
+import * as myHelper from './lib/helper.js';
 import { COMMANDS, HELP } from './lib/help.js';
 import { messageHandler } from './lib/messageHandler.js';
 import { migration } from './lib/migration.js';
@@ -96,19 +97,6 @@ export class UnifiNetwork extends utils.Adapter {
 	 */
 	private getClientName(client: myNetworkClient): string {
 		return client.unifi_device_info_from_ucore?.name || client.display_name || client.name || client.hostname;
-	}
-
-	/**
-	 * Checks whether a whitelist or blacklist setting allows processing of an item
-	 *
-	 * @param isWhiteList true if the list is a whitelist, false if it is a blacklist
-	 * @param list whitelist or blacklist
-	 * @param match properties used to find the item in the list
-	 * @returns true if the item should be processed
-	 */
-	private isProcessedByFilter<T extends object>(isWhiteList: boolean, list: T[] | undefined, match: Partial<T>): boolean {
-		const isListed = _.some(list, match);
-		return isWhiteList ? isListed : !isListed;
 	}
 
 	/**
@@ -744,7 +732,7 @@ export class UnifiNetwork extends utils.Adapter {
 						for (const device of data) {
 							const idDevice = `${tree.device.idChannel}.${device.mac}`;
 
-							if (this.isProcessedByFilter(this.config.deviceIsWhiteList, this.config.deviceBlackList, { mac: device.mac })) {
+							if (myHelper.isProcessedByFilter(this.config.deviceIsWhiteList, this.config.deviceBlackList, { mac: device.mac })) {
 								if (isAdapterStart) {
 									countDevices++
 
@@ -847,7 +835,7 @@ export class UnifiNetwork extends utils.Adapter {
 						for (const client of data) {
 							const name = this.getClientName(client);
 
-							if (this.isProcessedByFilter(this.config.clientIsWhiteList, this.config.clientBlackList, { mac: client.mac })) {
+							if (myHelper.isProcessedByFilter(this.config.clientIsWhiteList, this.config.clientBlackList, { mac: client.mac })) {
 								const cachedByMac = this.cache.clients[client.mac];
 								const cachedByIp = this.cache.clients[client.ip];
 
@@ -1012,7 +1000,7 @@ export class UnifiNetwork extends utils.Adapter {
 						for (const client of data) {
 							const name = this.getClientName(client);
 
-							if (this.isProcessedByFilter(this.config.clientIsWhiteList, this.config.clientBlackList, { mac: client.mac })) {
+							if (myHelper.isProcessedByFilter(this.config.clientIsWhiteList, this.config.clientBlackList, { mac: client.mac })) {
 								if (!isAdapterStart && this.config.realTimeApiDebounceTime > 0 && (this.cache.vpn[client.ip])) {
 									// debounce real time data
 									const lastSeen = this.cache.vpn[client.ip].last_seen;
@@ -1161,7 +1149,7 @@ export class UnifiNetwork extends utils.Adapter {
 
 							const idWlan = `${tree.wlan.idChannel}.${wlan._id}`;
 
-							if (this.isProcessedByFilter(this.config.wlanIsWhiteList, this.config.wlanBlackList, { id: wlan._id })) {
+							if (myHelper.isProcessedByFilter(this.config.wlanIsWhiteList, this.config.wlanBlackList, { id: wlan._id })) {
 								if (isAdapterStart) {
 									countWlan++
 								}
@@ -1285,7 +1273,7 @@ export class UnifiNetwork extends utils.Adapter {
 
 							const idLan = `${tree.lan.idChannel}.${lan._id}`;
 
-							if (this.isProcessedByFilter(this.config.lanIsWhiteList, this.config.lanBlackList, { id: lan._id })) {
+							if (myHelper.isProcessedByFilter(this.config.lanIsWhiteList, this.config.lanBlackList, { id: lan._id })) {
 								if (isAdapterStart) {
 									countLan++
 								}
@@ -1401,7 +1389,7 @@ export class UnifiNetwork extends utils.Adapter {
 
 							const idFirewallGroup = `${idChannel}.${firewallGroup._id}`;
 
-							if (this.isProcessedByFilter(this.config.firewallGroupIsWhiteList, this.config.firewallGroupBlackList, { id: firewallGroup._id })) {
+							if (myHelper.isProcessedByFilter(this.config.firewallGroupIsWhiteList, this.config.firewallGroupBlackList, { id: firewallGroup._id })) {
 								if (isAdapterStart) {
 									countFirewallGroup++
 								}
@@ -1808,7 +1796,7 @@ export class UnifiNetwork extends utils.Adapter {
 								event.last_seen = event.last_seen >= cachedClient.last_seen ? event.last_seen : cachedClient.last_seen;
 							}
 
-							if (this.isProcessedByFilter(this.config.clientIsWhiteList, this.config.clientBlackList, { mac: event.mac })) {
+							if (myHelper.isProcessedByFilter(this.config.clientIsWhiteList, this.config.clientBlackList, { mac: event.mac })) {
 								this.log.debug(`${logPrefix} update ${!event.is_guest ? 'client' : 'guest'} '${cachedClient?.name}'`);
 
 								await this.myIob?.createOrUpdateDevice(`${idChannel}.${event.mac}`, name, { onlineId: `${idChannel}.${event.mac}.isOnline`, updateObject: true });

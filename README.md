@@ -127,6 +127,7 @@ Fixtures are stored in `test/fixtures/local/` and are git-ignored, as they conta
 - (Scrounger) states are set back to the last confirmed value if a command is rejected
 - (Scrounger) WLAN blacklist / whitelist settings are shown if only WLAN is enabled
 - (Scrounger) `isOnline` of clients and guests that left the WLAN no longer changes back to `true`, if the controller sends them again without access point (#172)
+- (Scrounger) events of clients excluded by the blacklist / whitelist are ignored, log messages no longer show `undefined` as client name
 
 
 

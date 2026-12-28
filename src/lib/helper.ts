@@ -127,3 +127,16 @@ export function radio_nameToFrequency(radio_nameVal: string, adapter: ioBroker.A
         return 'n/a';
     }
 }
+
+/**
+ * Checks whether a whitelist or blacklist setting allows processing of an item
+ *
+ * @param isWhiteList true if the list is a whitelist, false if it is a blacklist
+ * @param list whitelist or blacklist
+ * @param match properties used to find the item in the list
+ * @returns true if the item should be processed
+ */
+export function isProcessedByFilter<T extends object>(isWhiteList: boolean, list: T[] | undefined, match: Partial<T>): boolean {
+    const isListed = _.some(list, match);
+    return isWhiteList ? isListed : !isListed;
+}

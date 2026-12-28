@@ -637,6 +637,61 @@ describe('eventHandler (offline, synthetische Events)', () => {
             expect(stub.warnings).to.have.length(1);
         });
 
+        describe('Blacklist / Whitelist und Name im Log', () => {
+            const events: { name: 'connected' | 'roamed' | 'roamedRadio'; data: Record<string, unknown> }[] = [
+                { name: 'connected', data: { key: 'EVT_WU_Connected' } },
+                { name: 'connected', data: { key: 'EVT_WU_Disconnected' } },
+                { name: 'roamed', data: { key: 'EVT_WU_Roam', ap_from: 'aa:bb:cc:00:00:02', ap_to: MAC_GW } },
+                { name: 'roamedRadio', data: { key: 'EVT_WU_RoamRadio', channel_from: '36', channel_to: '44', radio_to: 'na', ap: MAC_GW } },
+            ];
+            const filters: { title: string; config: Record<string, unknown> }[] = [
+                { title: 'auf der Blacklist steht', config: { clientIsWhiteList: false, clientBlackList: [{ mac: MAC_CLIENT }] } },
+                { title: 'nicht auf der Whitelist steht', config: { clientIsWhiteList: true, clientBlackList: [{ mac: MAC_GUEST }] } },
+            ];
+
+            /**
+             * Runs an event for the test client and returns the debug messages.
+             *
+             * @param event event to run
+             * @param event.name handler name
+             * @param event.data event data without the client
+             * @param extra additional event data
+             */
+            async function run(event: (typeof events)[number], extra: Record<string, unknown> = {}): Promise<string[]> {
+                const messages: string[] = [];
+                stub.adapter.log.debug = (message: string): void => {
+                    messages.push(message);
+                };
+                await handlers.client[event.name](META, asType<NetworkEventData>({ user: MAC_CLIENT, ...event.data, ...extra }), stub.adapter, stub.cache);
+                expect(stub.errors).to.deep.equal([]);
+                return messages;
+            }
+
+            for (const event of events) {
+                const title = `${event.name} (${String(event.data.key)})`;
+
+                for (const filter of filters) {
+                    it(`ignoriert ${title}, wenn der Client ${filter.title}`, async () => {
+                        setup({ clientRealtimeDisconnectDebounceTime: 10, ...filter.config });
+
+                        expect(await run(event, { hostname: 'neuer-client' })).to.deep.equal([]);
+                        expect(timers.pending).to.have.length(0);
+                        expect(handlers.disconnectDebounceList[MAC_CLIENT]).to.equal(undefined);
+                    });
+                }
+
+                it(`loggt bei ${title} den Namen aus dem Cache, sonst den Hostnamen, sonst die MAC`, async () => {
+                    setup({ clientDebugLevel: 'debug', clientIsWhiteList: true, clientBlackList: [{ mac: MAC_CLIENT }] });
+
+                    expect((await run(event))[0]).to.include(`client '${MAC_CLIENT}'`);
+                    expect((await run(event, { hostname: 'neuer-client' }))[0]).to.include("client 'neuer-client'");
+
+                    setCachedClient(stub.cache, MAC_CLIENT, { name: 'Client', is_guest: false });
+                    expect((await run(event, { hostname: 'neuer-client' }))[0]).to.include("client 'Client'");
+                });
+            }
+        });
+
         it('setzt blocked eines Clients bei EVT_WC_Blocked und EVT_WC_Unblocked', async () => {
             setCachedClient(stub.cache, MAC_CLIENT, { name: 'Client', is_guest: false, ip: '10.0.0.7' });
             const id = `${tree.client.idChannelUsers}.${MAC_CLIENT}.blocked`;
