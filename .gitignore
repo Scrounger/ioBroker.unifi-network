@@ -45,3 +45,4 @@ coverage/
 
 # Claude Code (local, personal settings)
 .claude/settings.local.json
+CLAUDE.local.md
