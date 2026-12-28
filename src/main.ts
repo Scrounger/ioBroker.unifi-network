@@ -12,7 +12,8 @@ import { NetworkSysInfo } from './lib/api/network-types-sysinfo.js';
 import type { NetworkWlanConfig, NetworkWlanConfig_V2 } from './lib/api/network-types-wlan-config.js';
 import type { NetworkEvent, NetworkEventClient, NetworkEventDevice, NetworkEventFirewallGroup, NetworkEventLanConfig, NetworkEventSpeedTest, NetworkEventWlanConfig } from './lib/api/network-types.js';
 import { base64 } from './lib/base64.js';
-import { disconnectDebounceList, eventHandler } from './lib/eventHandler.js';
+import { disconnectDebounceList, isLastSeenExpired } from './lib/clientOnline.js';
+import { eventHandler } from './lib/eventHandler.js';
 import { COMMANDS, HELP } from './lib/help.js';
 import { messageHandler } from './lib/messageHandler.js';
 import { migration } from './lib/migration.js';
@@ -297,6 +298,8 @@ export class UnifiNetwork extends utils.Adapter {
 
 			for (const item in disconnectDebounceList) {
 				this.clearTimeout(disconnectDebounceList[item].timeout);
+				// in compact mode the list survives a restart of the instance
+				delete disconnectDebounceList[item];
 			}
 
 			if (this.ufn) {
@@ -1105,7 +1108,7 @@ export class UnifiNetwork extends utils.Adapter {
 				const lastSeen = dayjs(lastSeenState.val as number * 1000);
 				const diff = dayjs().diff(lastSeen, 'second');
 
-				if (diff > offlineTimeout && isOnlineState && isOnlineState.val) {
+				if (isLastSeenExpired(lastSeenState.val as number, offlineTimeout) && isOnlineState && isOnlineState.val) {
 					if (!isAdapterStart) {
 						this.log[(this.config.clientDebugLevel || this.log.level) as ioBroker.LogLevel](`${logPrefix} Fallback method - ${typeOfClient} '${client?.name}' (mac: ${client?.mac}, ip: ${client?.ip}) is offline, last_seen '${lastSeen.format('DD.MM. - HH:mm')}h' not updated since ${diff}s`);
 					}

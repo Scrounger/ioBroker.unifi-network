@@ -1,5 +1,5 @@
 import { expect } from 'chai';
-import { disconnectDebounceList } from '../../src/lib/eventHandler.js';
+import { disconnectDebounceList } from '../../src/lib/clientOnline.js';
 import { type MainContext, createFakeUfn, createMainContext, spyOn } from '../../tools/mainTestHelpers.js';
 
 const BASE_CONFIG = { expertAliveInterval: 30, expertConnectionMaxRetries: 2 };
@@ -415,6 +415,7 @@ describe('main connection and lifecycle', () => {
             await ctx.instance.onUnload(() => undefined);
 
             expect(clear.calls.map(call => call[0])).to.include('debounce-timer');
+            expect(disconnectDebounceList, 'im Compact Mode darf kein Eintrag übrig bleiben').to.deep.equal({});
         });
 
         it('ruft callback auch ohne ufn auf, ohne Status zu setzen', async () => {

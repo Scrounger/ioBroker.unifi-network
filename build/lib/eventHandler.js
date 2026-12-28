@@ -1,11 +1,8 @@
 import dayjs from 'dayjs';
+import { disconnectDebounceList } from './clientOnline.js';
 import * as myHelper from './helper.js';
 import { WebSocketEvent } from './myTypes.js';
 import * as tree from './tree/index.js';
-/**
- * Pending client disconnects per MAC address. While an entry exists, the offline state is delayed by the debounce time.
- */
-export const disconnectDebounceList = {};
 /** Speedtest running flag per WAN interface (`wan1`, `wan2`). */
 const speedTestRunning = {};
 /**
@@ -349,8 +346,10 @@ export const eventHandler = {
                 disconnectDebounceList[mac].timeout = adapter.setTimeout(async () => {
                     if (disconnectDebounceList[mac]) {
                         adapter.log[logLevel](`${logMsg} -> debounce time expired`);
+                        // delete the entry before writing: while it exists, client data without access point counts as online
+                        const lc = disconnectDebounceList[mac].lc;
+                        delete disconnectDebounceList[mac];
                         if (await adapter.objectExists(id)) {
-                            const lc = disconnectDebounceList[mac]?.lc;
                             if (lc) {
                                 await adapter.setState(id, { val: connected, lc }, true);
                             }
@@ -361,9 +360,6 @@ export const eventHandler = {
                     }
                     else {
                         adapter.log.debug(`${logPrefix} ${kind} '${cache?.clients[mac]?.name}' reconnected in the debounce time, nothing to do`);
-                    }
-                    if (disconnectDebounceList[mac]) {
-                        delete disconnectDebounceList[mac];
                     }
                 }, debounceSeconds * 1000);
             }

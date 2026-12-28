@@ -6,7 +6,8 @@ import url from 'node:url';
 import { request } from "undici";
 import { NetworkApi } from './lib/api/network-api.js';
 import { base64 } from './lib/base64.js';
-import { disconnectDebounceList, eventHandler } from './lib/eventHandler.js';
+import { disconnectDebounceList, isLastSeenExpired } from './lib/clientOnline.js';
+import { eventHandler } from './lib/eventHandler.js';
 import { COMMANDS, HELP } from './lib/help.js';
 import { messageHandler } from './lib/messageHandler.js';
 import { migration } from './lib/migration.js';
@@ -244,6 +245,8 @@ export class UnifiNetwork extends utils.Adapter {
             this.clearTimeout(this.apiPollingTimeout);
             for (const item in disconnectDebounceList) {
                 this.clearTimeout(disconnectDebounceList[item].timeout);
+                // in compact mode the list survives a restart of the instance
+                delete disconnectDebounceList[item];
             }
             if (this.ufn) {
                 this.ufn.logout();
@@ -950,7 +953,7 @@ export class UnifiNetwork extends utils.Adapter {
                 const client = typeOfClient !== 'vpn' ? this.cache.clients[mac?.val] : this.cache.vpn[ip?.val];
                 const lastSeen = dayjs(lastSeenState.val * 1000);
                 const diff = dayjs().diff(lastSeen, 'second');
-                if (diff > offlineTimeout && isOnlineState && isOnlineState.val) {
+                if (isLastSeenExpired(lastSeenState.val, offlineTimeout) && isOnlineState && isOnlineState.val) {
                     if (!isAdapterStart) {
                         this.log[(this.config.clientDebugLevel || this.log.level)](`${logPrefix} Fallback method - ${typeOfClient} '${client?.name}' (mac: ${client?.mac}, ip: ${client?.ip}) is offline, last_seen '${lastSeen.format('DD.MM. - HH:mm')}h' not updated since ${diff}s`);
                     }

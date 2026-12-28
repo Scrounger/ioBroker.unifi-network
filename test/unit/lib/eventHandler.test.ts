@@ -1,6 +1,7 @@
 import { expect } from 'chai';
 import type { NetworkEventData, NetworkEventMeta, NetworkEventSpeedTest } from '../../../src/lib/api/network-types.js';
-import { disconnectDebounceList, eventHandler, resetEventHandlerStateForTests } from '../../../src/lib/eventHandler.js';
+import { disconnectDebounceList } from '../../../src/lib/clientOnline.js';
+import { eventHandler, resetEventHandlerStateForTests } from '../../../src/lib/eventHandler.js';
 import type { myNetworkClient } from '../../../src/lib/myTypes.js';
 import * as tree from '../../../src/lib/tree/index.js';
 import { type AdapterStub, createAdapterStub, setCachedClient, setCachedDevice } from '../../../tools/offlineAdapterStub.js';

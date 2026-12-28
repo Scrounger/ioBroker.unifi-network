@@ -1,5 +1,5 @@
-import dayjs from 'dayjs';
 import { ApiEndpoints } from '../api/network-api.js';
+import { isClientOnline } from '../clientOnline.js';
 import * as myHelper from '../helper.js';
 export var client;
 (function (client) {
@@ -143,16 +143,7 @@ export var client;
                 required: true,
                 updateTs: true,
                 readVal(val, adapter, device, channel, id) {
-                    const diff = dayjs().diff(val * 1000, 'second');
-                    if (device.type !== 'VPN') {
-                        return diff <= adapter.config.clientOfflineTimeout;
-                    }
-                    else {
-                        if (device.status) {
-                            return device.status === 'online';
-                        }
-                        return diff <= adapter.config.vpnOfflineTimeout;
-                    }
+                    return isClientOnline(device, val, adapter.config);
                 }
             },
             last_ipv6: {

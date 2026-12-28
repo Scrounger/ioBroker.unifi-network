@@ -126,6 +126,7 @@ Fixtures are stored in `test/fixtures/local/` and are git-ignored, as they conta
 - (krobipd) selection lists of the settings are requested only once from the controller and loaded again after a failed request
 - (Scrounger) states are set back to the last confirmed value if a command is rejected
 - (Scrounger) WLAN blacklist / whitelist settings are shown if only WLAN is enabled
+- (Scrounger) `isOnline` of clients and guests that left the WLAN no longer changes back to `true`, if the controller sends them again without access point (#172)
 
 
 

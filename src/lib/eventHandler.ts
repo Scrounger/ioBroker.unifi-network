@@ -4,17 +4,13 @@ import type { FirewallGroup } from './api/network-types-firewall.js';
 import type { NetworkLanConfig } from './api/network-types-lan-config.js';
 import type { NetworkWlanConfig } from './api/network-types-wlan-config.js';
 import type { NetworkEventData, NetworkEventMeta, NetworkEventSpeedTest } from './api/network-types.js';
+import { disconnectDebounceList } from './clientOnline.js';
 import * as myHelper from './helper.js';
 import { WebSocketEvent, type myCache, type myNetworkClient } from './myTypes.js';
 import * as tree from './tree/index.js';
 
 /** Value for `setState` / `setStateChangedAsync`: a plain value or an object with `val` and `lc`. */
 type StateWrite = ioBroker.StateValue | ioBroker.SettableState;
-
-/**
- * Pending client disconnects per MAC address. While an entry exists, the offline state is delayed by the debounce time.
- */
-export const disconnectDebounceList: { [mac: string]: { lc: number, timeout: ioBroker.Timeout | null | undefined } } = {};
 
 /** Speedtest running flag per WAN interface (`wan1`, `wan2`). */
 const speedTestRunning: { [wan: string]: boolean } = {};
@@ -407,8 +403,11 @@ export const eventHandler = {
                     if (disconnectDebounceList[mac]) {
                         adapter.log[logLevel](`${logMsg} -> debounce time expired`);
 
+                        // delete the entry before writing: while it exists, client data without access point counts as online
+                        const lc = disconnectDebounceList[mac].lc;
+                        delete disconnectDebounceList[mac];
+
                         if (await adapter.objectExists(id)) {
-                            const lc = disconnectDebounceList[mac]?.lc;
                             if (lc) {
                                 await adapter.setState(id, { val: connected, lc }, true);
                             } else {
@@ -417,10 +416,6 @@ export const eventHandler = {
                         }
                     } else {
                         adapter.log.debug(`${logPrefix} ${kind} '${cache?.clients[mac]?.name}' reconnected in the debounce time, nothing to do`);
-                    }
-
-                    if (disconnectDebounceList[mac]) {
-                        delete disconnectDebounceList[mac];
                     }
                 }, debounceSeconds * 1000);
             } catch (error: any) {

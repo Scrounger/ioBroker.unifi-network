@@ -1,6 +1,7 @@
 import { expect } from 'chai';
 import type { NetworkEventData, NetworkEventMeta } from '../../../src/lib/api/network-types.js';
-import { disconnectDebounceList, eventHandler } from '../../../src/lib/eventHandler.js';
+import { disconnectDebounceList } from '../../../src/lib/clientOnline.js';
+import { eventHandler } from '../../../src/lib/eventHandler.js';
 import * as tree from '../../../src/lib/tree/index.js';
 import { findEventFixture, loadEventFixtures } from '../../../tools/eventCapture.js';
 import { fixtureDir, requireFixtures, resolveFixtureVersion } from '../../../tools/fixtureVersions.js';

@@ -1,6 +1,7 @@
 import dayjs from 'dayjs';
 import { ApiEndpoints } from '../api/network-api.js';
 import type { NetworkClientFingerprint } from '../api/network-types-client.js';
+import { isClientOnline } from '../clientOnline.js';
 import * as myHelper from '../helper.js';
 import type { myTreeDefinition } from '../myIob.js';
 import type { myNetworkClient } from '../myTypes.js';
@@ -155,15 +156,7 @@ export namespace client {
                 required: true,
                 updateTs: true,
                 readVal(val: number, adapter: ioBroker.myAdapter, device: myNetworkClient, channel: myNetworkClient, id: string): ioBroker.StateValue {
-                    const diff = dayjs().diff(val * 1000, 'second');
-                    if (device.type !== 'VPN') {
-                        return diff <= adapter.config.clientOfflineTimeout;
-                    } else {
-                        if (device.status) {
-                            return device.status === 'online';
-                        }
-                        return diff <= adapter.config.vpnOfflineTimeout;
-                    }
+                    return isClientOnline(device, val, adapter.config);
                 }
             },
             last_ipv6: {
